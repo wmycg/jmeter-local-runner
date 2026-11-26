@@ -17,207 +17,105 @@
 
 package org.apache.jmeter.control;
 
-import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.List;
 
-import javax.swing.tree.TreeNode;
-
-import org.apache.jmeter.gui.GuiPackage;
-import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.property.CollectionProperty;
-import org.apache.jmeter.testelement.property.JMeterProperty;
-import org.apache.jmeter.testelement.property.NullProperty;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.ListedHashTree;
 import org.apache.jorphan.util.JMeterStopTestException;
 
 /**
- * The goal of ModuleController is to add modularity to JMeter. The general idea
- * is that web applications consist of small units of functionality (i.e. Logon,
- * Create Account, Logoff...) which consist of requests that implement the
- * functionality. These small units of functionality can be stored in
- * SimpleControllers as modules that can be linked together quickly to form
- * tests. ModuleController facilitates this by acting as a pointer to any
- * controller that sits under the WorkBench. The controller and it's subelements
- * will be substituted in place of the ModuleController at runtime. Config
- * elements can be attached to the ModuleController to alter the functionality
- * (which user logs in, which account is created, etc.) of the module.
- *
+ * Runs a controller from another part of the test plan.
  */
-public class ModuleController extends GenericController implements ReplaceableController {
-
+public class ModuleController extends GenericController implements PlanReplaceableController {
     private static final long serialVersionUID = 240L;
+    private static final String NODE_PATH = "ModuleController.node_path";
 
-    private static final String NODE_PATH = "ModuleController.node_path";// $NON-NLS-1$
-
-    private transient JMeterTreeNode selectedNode = null;
-
-    /**
-     * No-arg constructor
-     *
-     * @see java.lang.Object#Object()
-     */
-    public ModuleController() {
-        super();
-    }
+    private transient TestElement selectedElement;
 
     @Override
     public Object clone() {
         ModuleController clone = (ModuleController) super.clone();
-        if (selectedNode == null) {
-            this.restoreSelected();
-        }
-        // TODO Should we clone instead the selectedNode?
-        clone.selectedNode = selectedNode;
+        clone.selectedElement = selectedElement;
         return clone;
     }
 
     /**
-     * Sets the {@link JMeterTreeNode} which represents the controller which
-     * this object is pointing to. Used for building the test case upon
-     * execution.
+     * Records the target selected in an editor and its serialized path.
      *
-     * @param tn
-     *            JMeterTreeNode
-     * @see org.apache.jmeter.gui.tree.JMeterTreeNode
+     * @param element the target test element
+     * @param path the path including the legacy synthetic root name
      */
-    public void setSelectedNode(JMeterTreeNode tn) {
-        selectedNode = tn;
-        setNodePath();
-    }
-
-    /**
-     * Gets the {@link JMeterTreeNode} for the Controller
-     *
-     * @return JMeterTreeNode
-     */
-    public JMeterTreeNode getSelectedNode() {
-        if (selectedNode == null){
-            restoreSelected();
-        }
-        return selectedNode;
-    }
-
-    private void setNodePath() {
-        List<String> nodePath = new ArrayList<>();
-        if (selectedNode != null) {
-            TreeNode[] path = selectedNode.getPath();
-            for (TreeNode node : path) {
-                nodePath.add(((JMeterTreeNode) node).getName());
-            }
-        }
-        setProperty(new CollectionProperty(NODE_PATH, nodePath));
+    public void setSelectedElement(TestElement element, List<String> path) {
+        selectedElement = element;
+        setProperty(new CollectionProperty(NODE_PATH, path));
     }
 
     public List<?> getNodePath() {
-        JMeterProperty prop = getProperty(NODE_PATH);
-        if (!(prop instanceof NullProperty)) {
-            return (List<?>) prop.getObjectValue();
+        return (List<?>) getProperty(NODE_PATH).getObjectValue();
+    }
+
+    /**
+     * Finds the last matching target in the test plan, as in the legacy editor.
+     *
+     * @param plan the test plan
+     * @return the target, or {@code null} if it cannot be found
+     */
+    public TestElement findTarget(HashTree plan) {
+        if (selectedElement != null && findChildren(plan, selectedElement) != null) {
+            return selectedElement;
+        }
+        List<?> path = getNodePath();
+        if (path == null || path.size() < 2) {
+            return null;
+        }
+        return findTarget(plan, path, 1);
+    }
+
+    private static TestElement findTarget(HashTree tree, List<?> path, int level) {
+        TestElement target = null;
+        for (Object key : tree.list()) {
+            TestElement element = (TestElement) key;
+            if (!(element instanceof ModuleController) && element.getName().equals(path.get(level).toString())) {
+                TestElement match = level == path.size() - 1 ? element
+                        : findTarget(tree.getTree(element), path, level + 1);
+                if (match != null) {
+                    target = match;
+                }
+            }
+        }
+        return target;
+    }
+
+    private static HashTree findChildren(HashTree tree, TestElement target) {
+        for (Object key : tree.list()) {
+            HashTree children = tree.getTree(key);
+            if (key == target) {
+                return children;
+            }
+            HashTree match = findChildren(children, target);
+            if (match != null) {
+                return match;
+            }
         }
         return null;
     }
 
-    private void restoreSelected() {
-        GuiPackage gp = GuiPackage.getInstance();
-        if (gp != null) {
-            JMeterTreeNode root = (JMeterTreeNode) gp.getTreeModel().getRoot();
-            resolveReplacementSubTree(root);
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
-    public void resolveReplacementSubTree(JMeterTreeNode context) {
-        if (selectedNode == null) {
-            List<?> nodePathList = getNodePath();
-            if (nodePathList != null && !nodePathList.isEmpty()) {
-                traverse(context, nodePathList, 1);
-            }
-
-            if(hasReplacementOccurred() && selectedNode == null) {
-                throw new JMeterStopTestException("ModuleController:"
-                        + getName()
-                        + " has no selected Controller (did you rename some element in the path to target controller?), test was shutdown as a consequence");
-            }
+    public HashTree getReplacementSubTree(HashTree plan) {
+        TestElement target = findTarget(plan);
+        if (target == null) {
+            throw new JMeterStopTestException("ModuleController " + getName()
+                    + " has no selected controller. Check the path to the target controller.");
         }
-    }
-
-    /**
-     * In GUI Mode replacement occurs when test start
-     * In Non GUI Mode replacement occurs before test runs
-     * @return true if replacement occurred at the time method is called
-     */
-    private boolean hasReplacementOccurred() {
-        return GuiPackage.getInstance() == null || isRunningVersion();
-    }
-
-    private void traverse(JMeterTreeNode node, List<?> nodePath, int level) {
-        if (node != null && nodePath.size() > level) {
-            for (int i = 0; i < node.getChildCount(); i++) {
-                JMeterTreeNode cur = (JMeterTreeNode) node.getChildAt(i);
-                // Bug55375 - don't allow selectedNode to be a ModuleController as can cause recursion
-                if (!(cur.getTestElement() instanceof ModuleController)) {
-                    if (cur.getName().equals(nodePath.get(level).toString())) {
-                        if (nodePath.size() == (level + 1)) {
-                            selectedNode = cur;
-                        }
-                        traverse(cur, nodePath, level + 1);
-                    }
-                }
-            }
+        HashTree children = findChildren(plan, target);
+        if (!target.isEnabled()) {
+            target = (TestElement) target.clone();
+            target.setEnabled(true);
         }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public HashTree getReplacementSubTree() {
-        HashTree tree = new ListedHashTree();
-        if (selectedNode != null) {
-            // Use a local variable to avoid replacing reference by modified clone (see Bug 54950)
-            JMeterTreeNode nodeToReplace = selectedNode;
-            // We clone to avoid enabling existing node
-            if (!nodeToReplace.isEnabled()) {
-                nodeToReplace = cloneTreeNode(selectedNode);
-                nodeToReplace.setEnabled(true);
-            }
-            HashTree subtree = tree.add(nodeToReplace);
-            createSubTree(subtree, nodeToReplace);
-        }
-        return tree;
-    }
-
-    @SuppressWarnings("JdkObsolete")
-    private static void createSubTree(HashTree tree, JMeterTreeNode node) {
-        Enumeration<?> e = node.children();
-        while (e.hasMoreElements()) {
-            JMeterTreeNode subNode = (JMeterTreeNode)e.nextElement();
-            tree.add(subNode);
-            createSubTree(tree.getTree(subNode), subNode);
-        }
-    }
-
-    private static JMeterTreeNode cloneTreeNode(JMeterTreeNode node) {
-        JMeterTreeNode treeNode = (JMeterTreeNode) node.clone();
-        treeNode.setUserObject(((TestElement) node.getUserObject()).clone());
-        cloneChildren(treeNode, node);
-        return treeNode;
-    }
-
-    @SuppressWarnings("JdkObsolete")
-    private static void cloneChildren(JMeterTreeNode to, JMeterTreeNode from) {
-        Enumeration<?> enumr = from.children();
-        while (enumr.hasMoreElements()) {
-            JMeterTreeNode child = (JMeterTreeNode) enumr.nextElement();
-            JMeterTreeNode childClone = (JMeterTreeNode) child.clone();
-            childClone.setUserObject(((TestElement) child.getUserObject()).clone());
-            to.add(childClone);
-            cloneChildren((JMeterTreeNode) to.getLastChild(), child);
-        }
+        ListedHashTree replacement = new ListedHashTree();
+        replacement.set(target, children);
+        return replacement;
     }
 }

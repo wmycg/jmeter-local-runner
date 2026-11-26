@@ -54,9 +54,8 @@ import org.xbill.DNS.Type;
 
 /**
  * This config element provides ability to have flexible control over DNS
- * caching function. Depending on option from @see
- * {@link org.apache.jmeter.protocol.http.gui.DNSCachePanel}, either system or
- * custom resolver can be used. Custom resolver uses dnsjava library, and gives
+ * caching function with either a system or custom resolver.
+ * The custom resolver uses the dnsjava library and gives the
  * ability to bypass both OS and JVM cache. It allows to use paradigm
  * "1 virtual user - 1 DNS cache" in performance tests.
  *

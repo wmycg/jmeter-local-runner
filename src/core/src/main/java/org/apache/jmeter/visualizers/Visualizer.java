@@ -23,9 +23,7 @@ import org.apache.jmeter.samplers.SampleResult;
  * Implement this method to be a Visualizer for JMeter. This interface defines a
  * single method, "add()", that provides the means by which
  * {@link org.apache.jmeter.samplers.SampleResult SampleResults} are passed to
- * the implementing visualizer for display/logging. The easiest way to create
- * the visualizer is to extend the
- * {@link org.apache.jmeter.visualizers.gui.AbstractVisualizer} class.
+ * the implementing visualizer for display or logging.
  *
  */
 public interface Visualizer {

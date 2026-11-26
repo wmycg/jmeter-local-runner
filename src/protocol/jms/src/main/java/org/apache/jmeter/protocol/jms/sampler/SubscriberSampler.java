@@ -25,7 +25,6 @@ import javax.naming.NamingException;
 import org.apache.jmeter.protocol.jms.Utils;
 import org.apache.jmeter.protocol.jms.client.InitialContextFactory;
 import org.apache.jmeter.protocol.jms.client.ReceiveSubscriber;
-import org.apache.jmeter.protocol.jms.control.gui.JMSSubscriberGui;
 import org.apache.jmeter.samplers.Interruptible;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.testelement.TestStateListener;
@@ -57,6 +56,9 @@ import jakarta.jms.TextMessage;
 // key was "this" and each sampler is unique - nothing was actually shared.
 
 public class SubscriberSampler extends BaseJMSSampler implements Interruptible, ThreadListener, TestStateListener {
+
+    private static final String RECEIVE_RSC = "jms_subscriber_receive";
+    private static final String ON_MESSAGE_RSC = "jms_subscriber_on_message";
 
     private static final long serialVersionUID = 240L;
 
@@ -329,7 +331,7 @@ public class SubscriberSampler extends BaseJMSSampler implements Interruptible, 
             timeout = getTimeoutAsLong();
             interrupted = false;
             exceptionDuringInit = null;
-            useReceive = getClientChoice().equals(JMSSubscriberGui.RECEIVE_RSC);
+            useReceive = getClientChoice().equals(RECEIVE_RSC);
             stopBetweenSamples = isStopBetweenSamples();
             setupSeparator();
             initClient();
@@ -399,9 +401,7 @@ public class SubscriberSampler extends BaseJMSSampler implements Interruptible, 
      * OnMessageSubscriber.
      *
      * @param choice
-     *            the client to use. One of {@link JMSSubscriberGui#RECEIVE_RSC
-     *            RECEIVE_RSC} or {@link JMSSubscriberGui#ON_MESSAGE_RSC
-     *            ON_MESSAGE_RSC}
+     *            the client to use: synchronous receive or asynchronous listener
      */
     public void setClientChoice(String choice) {
         setProperty(CLIENT_CHOICE, choice);
@@ -410,17 +410,15 @@ public class SubscriberSampler extends BaseJMSSampler implements Interruptible, 
     /**
      * Return the client choice.
      *
-     * @return the client choice, either {@link JMSSubscriberGui#RECEIVE_RSC
-     *         RECEIVE_RSC} or {@link JMSSubscriberGui#ON_MESSAGE_RSC
-     *         ON_MESSAGE_RSC}
+     * @return the client choice: synchronous receive or asynchronous listener
      */
     public String getClientChoice() {
         String choice = getPropertyAsString(CLIENT_CHOICE);
         // Convert the old test plan entry (which is the language dependent string) to the resource name
         if (choice.equals(RECEIVE_STR)){
-            choice = JMSSubscriberGui.RECEIVE_RSC;
-        } else if (!choice.equals(JMSSubscriberGui.RECEIVE_RSC)){
-            choice = JMSSubscriberGui.ON_MESSAGE_RSC;
+            choice = RECEIVE_RSC;
+        } else if (!choice.equals(RECEIVE_RSC)){
+            choice = ON_MESSAGE_RSC;
         }
         return choice;
     }
@@ -491,7 +489,7 @@ public class SubscriberSampler extends BaseJMSSampler implements Interruptible, 
     }
 
     // This was the old value that was checked for
-    private static final String RECEIVE_STR = JMeterUtils.getResString(JMSSubscriberGui.RECEIVE_RSC); // $NON-NLS-1$
+    private static final String RECEIVE_STR = JMeterUtils.getResString(RECEIVE_RSC); // $NON-NLS-1$
 
     public boolean isStopBetweenSamples() {
         return getPropertyAsBoolean(STOP_BETWEEN, false);

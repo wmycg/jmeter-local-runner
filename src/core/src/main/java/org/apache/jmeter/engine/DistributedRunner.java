@@ -44,7 +44,6 @@ import org.slf4j.LoggerFactory;
  * It was refactored from JMeter and RemoteStart classes to unify retry behavior.
  *
  * @see org.apache.jmeter.JMeter
- * @see org.apache.jmeter.gui.action.RemoteStart
  */
 public class DistributedRunner {
     private static final String HOST_NOT_FOUND_MESSAGE = "Host not found in list of active engines: {}";

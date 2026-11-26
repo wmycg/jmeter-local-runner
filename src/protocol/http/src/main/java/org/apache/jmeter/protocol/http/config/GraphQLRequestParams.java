@@ -24,6 +24,10 @@ import java.io.Serializable;
  */
 public class GraphQLRequestParams implements Serializable {
 
+    public static final String OPERATION_NAME = "GraphQLHTTPSampler.operationName";
+    public static final String QUERY = "GraphQLHTTPSampler.query";
+    public static final String VARIABLES = "GraphQLHTTPSampler.variables";
+
     private static final long serialVersionUID = 1L;
 
     private String operationName;

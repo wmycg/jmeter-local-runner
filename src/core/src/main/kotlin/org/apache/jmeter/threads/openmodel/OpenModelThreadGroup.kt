@@ -19,7 +19,6 @@ package org.apache.jmeter.threads.openmodel
 
 import org.apache.jmeter.control.Controller
 import org.apache.jmeter.engine.StandardJMeterEngine
-import org.apache.jmeter.gui.GUIMenuSortOrder
 import org.apache.jmeter.testelement.schema.PropertiesAccessor
 import org.apache.jmeter.threads.AbstractThreadGroup
 import org.apache.jmeter.threads.JMeterContextService
@@ -46,7 +45,6 @@ import kotlin.math.roundToLong
  * Currently, threads are created on demand, every thread exists after completion,
  * and the maximum number of threads is not limited.
  */
-@GUIMenuSortOrder(1)
 @API(status = API.Status.EXPERIMENTAL, since = "5.5")
 public class OpenModelThreadGroup :
     AbstractThreadGroup(),

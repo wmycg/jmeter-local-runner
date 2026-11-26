@@ -37,10 +37,7 @@ import javax.xml.parsers.SAXParserFactory;
 import org.apache.jmeter.config.Arguments;
 import org.apache.jmeter.protocol.http.config.GraphQLRequestParams;
 import org.apache.jmeter.protocol.http.config.MultipartUrlConfig;
-import org.apache.jmeter.protocol.http.config.gui.GraphQLUrlConfigGui;
 import org.apache.jmeter.protocol.http.control.Header;
-import org.apache.jmeter.protocol.http.control.gui.GraphQLHTTPSamplerGui;
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerFactory;
 import org.apache.jmeter.protocol.http.util.ConversionUtils;
@@ -108,7 +105,7 @@ public class DefaultSamplerCreator extends AbstractSamplerCreator {
         // Instantiate the sampler
         HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance(request.getHttpSamplerName());
 
-        sampler.setProperty(TestElement.GUI_CLASS, HttpTestSampleGui.class.getName());
+        sampler.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui");
 
         // Defaults
         sampler.setFollowRedirects(false);
@@ -173,10 +170,10 @@ public class DefaultSamplerCreator extends AbstractSamplerCreator {
         }
 
         if (params != null) {
-            sampler.setProperty(TestElement.GUI_CLASS, GraphQLHTTPSamplerGui.class.getName());
-            sampler.setProperty(GraphQLUrlConfigGui.OPERATION_NAME, StringUtilities.trimToNull(params.getOperationName()));
-            sampler.setProperty(GraphQLUrlConfigGui.QUERY, StringUtilities.trimToNull(params.getQuery()));
-            sampler.setProperty(GraphQLUrlConfigGui.VARIABLES, StringUtilities.trimToNull(params.getVariables()));
+            sampler.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.protocol.http.control.gui.GraphQLHTTPSamplerGui");
+            sampler.setProperty(GraphQLRequestParams.OPERATION_NAME, StringUtilities.trimToNull(params.getOperationName()));
+            sampler.setProperty(GraphQLRequestParams.QUERY, StringUtilities.trimToNull(params.getQuery()));
+            sampler.setProperty(GraphQLRequestParams.VARIABLES, StringUtilities.trimToNull(params.getVariables()));
         }
     }
 

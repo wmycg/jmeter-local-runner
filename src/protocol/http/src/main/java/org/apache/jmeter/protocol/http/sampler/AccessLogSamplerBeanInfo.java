@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
 import org.apache.jmeter.protocol.http.util.accesslog.Filter;
 import org.apache.jmeter.protocol.http.util.accesslog.LogParser;
 import org.apache.jmeter.testbeans.BeanInfoSupport;
-import org.apache.jmeter.testbeans.gui.FileEditor;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.reflect.LogAndIgnoreServiceLoadExceptionHandler;
 import org.slf4j.Logger;
@@ -82,10 +81,9 @@ public class AccessLogSamplerBeanInfo extends BeanInfoSupport {
                 .toArray(String[]::new);
         p.setValue(TAGS, classes);
 
-        p = property("logFile"); // $NON-NLS-1$
+        p = property("logFile", PropertyKind.FILE); // $NON-NLS-1$
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, "");
-        p.setPropertyEditorClass(FileEditor.class);
 
         p = property("domain"); // $NON-NLS-1$
         p.setValue(NOT_UNDEFINED, true);

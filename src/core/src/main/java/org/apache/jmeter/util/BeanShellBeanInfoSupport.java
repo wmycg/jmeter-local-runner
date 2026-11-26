@@ -21,11 +21,9 @@ import java.beans.PropertyDescriptor;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
 import org.apache.jmeter.testbeans.TestBean;
-import org.apache.jmeter.testbeans.gui.FileEditor;
-import org.apache.jmeter.testbeans.gui.TextAreaEditor;
 
 /**
- * Parent class to handle common GUI design
+ * Defines the common BeanShell property metadata.
  */
 public abstract class BeanShellBeanInfoSupport extends BeanInfoSupport {
 
@@ -47,17 +45,15 @@ public abstract class BeanShellBeanInfoSupport extends BeanInfoSupport {
 
         createPropertyGroup("parameterGroup", new String[] { "parameters" });
 
-        p = property("filename");
+        p = property("filename", PropertyKind.FILE);
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, "");
-        p.setPropertyEditorClass(FileEditor.class);
 
         createPropertyGroup("filenameGroup", new String[] { "filename" });
 
-        p = property("script");
+        p = property("script", PropertyKind.MULTILINE);
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, "");
-        p.setPropertyEditorClass(TextAreaEditor.class);
 
         createPropertyGroup("scripting", new String[] { "script" });
     }

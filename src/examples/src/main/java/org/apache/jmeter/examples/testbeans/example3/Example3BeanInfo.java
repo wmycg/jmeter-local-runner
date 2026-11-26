@@ -20,7 +20,6 @@ package org.apache.jmeter.examples.testbeans.example3;
 import java.beans.PropertyDescriptor;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
-import org.apache.jmeter.testbeans.gui.TypeEditor;
 
 public class Example3BeanInfo extends BeanInfoSupport {
 
@@ -51,6 +50,6 @@ public class Example3BeanInfo extends BeanInfoSupport {
         getprop("myString1");
         getprop("myString2","abcd");
         getprop("myFile1");
-        property("myFile2", TypeEditor.FileEditor);
+        property("myFile2", PropertyKind.FILE);
     }
 }

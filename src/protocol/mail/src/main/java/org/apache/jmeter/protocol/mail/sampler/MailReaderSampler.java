@@ -41,7 +41,7 @@ import javax.mail.internet.MimeMultipart;
 import javax.mail.internet.MimeUtility;
 
 import org.apache.jmeter.config.ConfigTestElement;
-import org.apache.jmeter.protocol.smtp.sampler.gui.SecuritySettingsPanel;
+import org.apache.jmeter.protocol.smtp.sampler.SmtpSampler;
 import org.apache.jmeter.protocol.smtp.sampler.protocol.LocalTrustStoreSSLSocketFactory;
 import org.apache.jmeter.samplers.AbstractSampler;
 import org.apache.jmeter.samplers.Entry;
@@ -95,31 +95,31 @@ public class MailReaderSampler extends AbstractSampler implements Interruptible 
     private static final String TRUE = "true";  // $NON-NLS-1$
 
     public boolean isUseLocalTrustStore() {
-        return getPropertyAsBoolean(SecuritySettingsPanel.USE_LOCAL_TRUSTSTORE);
+        return getPropertyAsBoolean(SmtpSampler.USE_LOCAL_TRUSTSTORE);
     }
 
     public String getTrustStoreToUse() {
-        return getPropertyAsString(SecuritySettingsPanel.TRUSTSTORE_TO_USE);
+        return getPropertyAsString(SmtpSampler.TRUSTSTORE_TO_USE);
     }
 
 
     public boolean isUseSSL() {
-        return getPropertyAsBoolean(SecuritySettingsPanel.USE_SSL);
+        return getPropertyAsBoolean(SmtpSampler.USE_SSL);
     }
 
 
     public boolean isUseStartTLS() {
-        return getPropertyAsBoolean(SecuritySettingsPanel.USE_STARTTLS);
+        return getPropertyAsBoolean(SmtpSampler.USE_STARTTLS);
     }
 
 
     public boolean isTrustAllCerts() {
-        return getPropertyAsBoolean(SecuritySettingsPanel.SSL_TRUST_ALL_CERTS);
+        return getPropertyAsBoolean(SmtpSampler.SSL_TRUST_ALL_CERTS);
     }
 
 
     public boolean isEnforceStartTLS() {
-        return getPropertyAsBoolean(SecuritySettingsPanel.ENFORCE_STARTTLS);
+        return getPropertyAsBoolean(SmtpSampler.ENFORCE_STARTTLS);
 
     }
 

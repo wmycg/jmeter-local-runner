@@ -17,7 +17,6 @@
 
 package org.apache.jmeter.testelement.property
 
-import org.apache.jmeter.control.gui.TestPlanGui
 import org.apache.jmeter.testelement.AbstractTestElement
 import org.apache.jmeter.testelement.TestElement
 import org.apache.jmeter.testelement.TestElementSchema
@@ -255,11 +254,9 @@ class JMeterElementSchemaTest {
             it[name] = "test"
         }
 
-        warpDrive.props[WarpDriveElementSchema.guiClass] = TestPlanGui::class
-        warpDrive.props[WarpDriveElementSchema.guiClass] = TestPlanGui::class.java
+        val legacyGuiClass = "org.apache.jmeter.control.gui.TestPlanGui"
+        warpDrive.props[WarpDriveElementSchema.guiClass] = legacyGuiClass
         val gc = warpDrive.props[WarpDriveElementSchema.guiClass]
-        // ok: can't pass non-GUI class to guiClass property
-        // warpDrive.props[WarpDriveElementSchema.guiClass] = WarpDriveElement::class
         val x: Int = warpDrive.props[WarpDriveElementSchema.warpFactor]
         val y: Int = warpDrive.props[ { warpFactor }]
         val z: String = warpDrive.props[WarpDriveElementSchema.name]

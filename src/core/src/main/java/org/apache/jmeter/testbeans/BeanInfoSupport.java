@@ -29,8 +29,6 @@ import java.beans.SimpleBeanInfo;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
-import org.apache.jmeter.testbeans.gui.GenericTestBeanCustomizer;
-import org.apache.jmeter.testbeans.gui.TypeEditor;
 import org.apache.jmeter.util.JMeterUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,8 +54,7 @@ import org.slf4j.LoggerFactory;
  * </ul>
  * <p>
  * The resource bundle will be stored as the bean descriptor's "resourceBundle"
- * attribute, so that it can be used for further localization. TestBeanGUI, for
- * example, uses it to obtain the group's display names from properties <b><i>groupName</i>.displayName</b>.
+ * attribute. It also contains group display names under <b><i>groupName</i>.displayName</b>.
  *
  */
 public abstract class BeanInfoSupport extends SimpleBeanInfo {
@@ -65,31 +62,43 @@ public abstract class BeanInfoSupport extends SimpleBeanInfo {
     private static final Logger log = LoggerFactory.getLogger(BeanInfoSupport.class);
 
     // Some known attribute names, just for convenience:
-    public static final String TAGS = GenericTestBeanCustomizer.TAGS;
+    public static final String TAGS = "tags";
 
     /** Whether the field must be defined (i.e. is required);  Boolean, defaults to FALSE */
-    public static final String NOT_UNDEFINED = GenericTestBeanCustomizer.NOT_UNDEFINED;
+    public static final String NOT_UNDEFINED = "notUndefined";
 
     /** Whether the field disallows JMeter expressions; Boolean, default FALSE */
-    public static final String NOT_EXPRESSION = GenericTestBeanCustomizer.NOT_EXPRESSION;
+    public static final String NOT_EXPRESSION = "notExpression";
 
     /** Whether the field disallows constant values different from the provided tags; Boolean, default FALSE */
-    public static final String NOT_OTHER = GenericTestBeanCustomizer.NOT_OTHER;
+    public static final String NOT_OTHER = "notOther";
 
     /** If specified, create a multi-line editor */
-    public static final String MULTILINE = GenericTestBeanCustomizer.MULTILINE;
+    public static final String MULTILINE = "multiline";
 
     /** Default value, must be provided if {@link #NOT_UNDEFINED} is TRUE */
-    public static final String DEFAULT = GenericTestBeanCustomizer.DEFAULT;
+    public static final String DEFAULT = "default";
 
     /** Default value is not saved; only non-defaults are saved */
-    public static final String DEFAULT_NOT_SAVED = GenericTestBeanCustomizer.DEFAULT_NOT_SAVED;
+    public static final String DEFAULT_NOT_SAVED = "defaultNoSave";
 
     /** Pointer to the resource bundle, if any (will generally be null) */
-    public static final String RESOURCE_BUNDLE = GenericTestBeanCustomizer.RESOURCE_BUNDLE;
+    public static final String RESOURCE_BUNDLE = "resourceBundle";
 
-    /** TextEditor property */
-    public static final String TEXT_LANGUAGE = GenericTestBeanCustomizer.TEXT_LANGUAGE;
+    /** Language of a script or query property. */
+    public static final String TEXT_LANGUAGE = "textLanguage";
+
+    public static final String GROUP = "group";
+    public static final String ORDER = "order";
+    public static final String PROPERTY_KIND = "guiType";
+    public static final String TABLE_ROW_CLASS = "tableObject.classname";
+    public static final String TABLE_HEADERS = "table.headers";
+    public static final String TABLE_ROW_PROPERTIES = "tableObject.properties";
+
+    /** Presentation metadata for a property stored in the test plan. */
+    public enum PropertyKind {
+        FILE, MULTILINE, CHOICE, PASSWORD, TABLE, BOOLEAN
+    }
 
     /** The BeanInfo for our class as obtained by the introspector. */
     private final BeanInfo rootBeanInfo;
@@ -179,38 +188,37 @@ public abstract class BeanInfoSupport extends SimpleBeanInfo {
 
     /**
      * Get the property descriptor for the property of the given name.
-     * Sets the GUITYPE to the provided editor.
+     * Sets its presentation metadata to the given kind.
      *
      * @param name
      *            property name
-     * @param editor the TypeEditor enum that describes the property editor
+     * @param kind the presentation kind
      *
      * @return descriptor for a property of that name, or null if there's none
      */
-    protected PropertyDescriptor property(String name, TypeEditor editor) {
+    protected PropertyDescriptor property(String name, PropertyKind kind) {
         PropertyDescriptor property = property(name);
         if (property != null) {
-            property.setValue(GenericTestBeanCustomizer.GUITYPE, editor);
+            property.setValue(PROPERTY_KIND, kind);
         }
         return property;
     }
 
     /**
      * Get the property descriptor for the property of the given name.
-     * Sets the GUITYPE to the provided enum.
+     * Describes the supported values with the given enum.
      *
      * @param name
      *            property name
-     * @param enumClass the enum class that is to be used by the editor
+     * @param enumClass the enum class that supplies the supported values
      * @return descriptor for a property of that name, or null if there's none
      */
     protected PropertyDescriptor property(final String name,
             final Class<? extends Enum<?>> enumClass) {
         PropertyDescriptor property = property(name);
         if (property != null) {
-            property.setValue(GenericTestBeanCustomizer.GUITYPE, enumClass);
-            // we also provide the resource bundle
-            property.setValue(GenericTestBeanCustomizer.RESOURCE_BUNDLE, getBeanDescriptor().getValue(RESOURCE_BUNDLE));
+            property.setValue(PROPERTY_KIND, enumClass);
+            property.setValue(RESOURCE_BUNDLE, getBeanDescriptor().getValue(RESOURCE_BUNDLE));
         }
         return property;
     }
@@ -249,11 +257,11 @@ public abstract class BeanInfoSupport extends SimpleBeanInfo {
             name = names[i];
             log.debug("Getting property for: {}", name);
             PropertyDescriptor p = property(name);
-            p.setValue(GenericTestBeanCustomizer.GROUP, group);
-            p.setValue(GenericTestBeanCustomizer.ORDER, i);
+            p.setValue(GROUP, group);
+            p.setValue(ORDER, i);
         }
         numCreatedGroups++;
-        getBeanDescriptor().setValue(GenericTestBeanCustomizer.ORDER(group), numCreatedGroups);
+        getBeanDescriptor().setValue("group." + group + ".order", numCreatedGroups);
     }
 
     /** {@inheritDoc} */

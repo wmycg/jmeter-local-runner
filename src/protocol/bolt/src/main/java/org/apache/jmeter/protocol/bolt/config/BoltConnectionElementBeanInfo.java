@@ -22,7 +22,6 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
-import org.apache.jmeter.testbeans.gui.TypeEditor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,7 +40,7 @@ public class BoltConnectionElementBeanInfo extends BeanInfoSupport {
         propertyDescriptor = property("username");
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(DEFAULT, "neo4j");
-        propertyDescriptor = property("password", TypeEditor.PasswordEditor);
+        propertyDescriptor = property("password", PropertyKind.PASSWORD);
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(DEFAULT, "");
         propertyDescriptor = property("maxConnectionPoolSize");

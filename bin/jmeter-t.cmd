@@ -19,7 +19,7 @@ rem
 rem  ============================================
 rem
 rem  Drop a JMX file on this batch script, and it
-rem  will load it in the GUI.
+rem  will open it in the desktop console.
 rem
 rem  Only the first parameter is used.
 rem
@@ -27,13 +27,13 @@ rem  ============================================
 
 
 rem Check file is supplied
-if a == a%1 goto winNT2
+if "%~1" == "" goto winNT2
 
 rem Allow special name LAST
-if LAST == %1 goto winNT3
+if /i "%~1" == "LAST" goto winNT3
 
 rem Check it has extension .jmx
-if "%~x1" == ".jmx" goto winNT3
+if /i "%~x1" == ".jmx" goto winNT3
 :winNT2
 echo Please supply a script name with the extension .jmx
 pause
@@ -41,12 +41,15 @@ goto END
 :winNT3
 
 rem Start in directory with JMX file
-pushd %~dp1
+setlocal
+pushd "%~dp1" || exit /b 1
 
 rem Prepend the directory in which this script resides in case not on path
 
-call "%~dp0"jmeter -j "%~n1.log" -t "%~nx1" %2 %3 %4 %5 %6 %7 %8 %9
+call "%~dp0jmeter.bat" -j "%~n1.log" -t "%~nx1" %2 %3 %4 %5 %6 %7 %8 %9
+set "JMETER_EXIT=%ERRORLEVEL%"
 
 popd
+exit /b %JMETER_EXIT%
 
 :END

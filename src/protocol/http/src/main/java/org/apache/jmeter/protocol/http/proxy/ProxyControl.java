@@ -17,13 +17,12 @@
 
 package org.apache.jmeter.protocol.http.proxy;
 
-import java.awt.event.ActionEvent;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Serializable;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
@@ -32,19 +31,15 @@ import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateNotYetValidException;
 import java.security.cert.X509Certificate;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Date;
-import java.util.Deque;
-import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
@@ -53,20 +48,13 @@ import java.util.stream.Collectors;
 
 import org.apache.jmeter.assertions.Assertion;
 import org.apache.jmeter.assertions.ResponseAssertion;
-import org.apache.jmeter.assertions.gui.AssertionGui;
 import org.apache.jmeter.config.Arguments;
 import org.apache.jmeter.config.ConfigElement;
 import org.apache.jmeter.config.ConfigTestElement;
 import org.apache.jmeter.control.GenericController;
 import org.apache.jmeter.control.TransactionController;
-import org.apache.jmeter.control.gui.LogicControllerGui;
-import org.apache.jmeter.control.gui.TransactionControllerGui;
 import org.apache.jmeter.engine.util.ValueReplacer;
-import org.apache.jmeter.exceptions.IllegalUserActionException;
 import org.apache.jmeter.functions.InvalidVariableException;
-import org.apache.jmeter.gui.GuiPackage;
-import org.apache.jmeter.gui.tree.JMeterTreeModel;
-import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.processor.PostProcessor;
 import org.apache.jmeter.processor.PreProcessor;
 import org.apache.jmeter.protocol.http.control.AuthManager;
@@ -74,8 +62,6 @@ import org.apache.jmeter.protocol.http.control.AuthManager.Mechanism;
 import org.apache.jmeter.protocol.http.control.Authorization;
 import org.apache.jmeter.protocol.http.control.Header;
 import org.apache.jmeter.protocol.http.control.HeaderManager;
-import org.apache.jmeter.protocol.http.control.RecordingController;
-import org.apache.jmeter.protocol.http.gui.AuthPanel;
 import org.apache.jmeter.protocol.http.sampler.HTTPSampleResult;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerFactory;
@@ -83,11 +69,9 @@ import org.apache.jmeter.protocol.http.util.HTTPConstants;
 import org.apache.jmeter.samplers.SampleEvent;
 import org.apache.jmeter.samplers.SampleListener;
 import org.apache.jmeter.samplers.SampleResult;
-import org.apache.jmeter.testbeans.TestBeanHelper;
 import org.apache.jmeter.testelement.NonTestElement;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.TestPlan;
-import org.apache.jmeter.testelement.TestStateListener;
 import org.apache.jmeter.testelement.property.BooleanProperty;
 import org.apache.jmeter.testelement.property.CollectionProperty;
 import org.apache.jmeter.testelement.property.IntegerProperty;
@@ -95,7 +79,6 @@ import org.apache.jmeter.testelement.property.JMeterProperty;
 import org.apache.jmeter.testelement.property.PropertyIterator;
 import org.apache.jmeter.testelement.property.StringProperty;
 import org.apache.jmeter.testelement.property.TestElementProperty;
-import org.apache.jmeter.threads.AbstractThreadGroup;
 import org.apache.jmeter.timers.Timer;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jmeter.visualizers.Visualizer;
@@ -115,10 +98,10 @@ public class ProxyControl extends GenericController implements NonTestElement {
 
     private static final long serialVersionUID = 240L;
 
-    private static final String ASSERTION_GUI = AssertionGui.class.getName();
-    private static final String TRANSACTION_CONTROLLER_GUI = TransactionControllerGui.class.getName();
-    private static final String LOGIC_CONTROLLER_GUI = LogicControllerGui.class.getName();
-    private static final String AUTH_PANEL = AuthPanel.class.getName();
+    private static final String ASSERTION_GUI = "org.apache.jmeter.assertions.gui.AssertionGui";
+    private static final String TRANSACTION_CONTROLLER_GUI = "org.apache.jmeter.control.gui.TransactionControllerGui";
+    private static final String LOGIC_CONTROLLER_GUI = "org.apache.jmeter.control.gui.LogicControllerGui";
+    private static final String AUTH_PANEL = "org.apache.jmeter.protocol.http.gui.AuthPanel";
     private static final String AUTH_MANAGER = AuthManager.class.getName();
 
     public static final int DEFAULT_PORT = 8888;
@@ -155,12 +138,11 @@ public class ProxyControl extends GenericController implements NonTestElement {
 
     //- JMX file attributes
 
-    // Must agree with the order of entries in the drop-down
-    // created in ProxyControlGui.createGroupingPanel()
-    private static final int GROUPING_ADD_SEPARATORS = 1;
-    private static final int GROUPING_IN_SIMPLE_CONTROLLERS = 2;
-    private static final int GROUPING_STORE_FIRST_ONLY = 3;
-    private static final int GROUPING_IN_TRANSACTION_CONTROLLERS = 4;
+    // Grouping codes stored in existing recorder plans.
+    static final int GROUPING_ADD_SEPARATORS = 1;
+    static final int GROUPING_IN_SIMPLE_CONTROLLERS = 2;
+    static final int GROUPING_STORE_FIRST_ONLY = 3;
+    static final int GROUPING_IN_TRANSACTION_CONTROLLERS = 4;
 
     // Original numeric order (we now use strings)
     private static final String SAMPLER_TYPE_HTTP_SAMPLER_JAVA = "0";
@@ -253,7 +235,7 @@ public class ProxyControl extends GenericController implements NonTestElement {
 
     private transient Daemon server;
 
-    private long lastTime = 0;// When was the last sample seen?
+    private transient RecordedSamples recordedSamples;
 
     private transient KeyStore keyStore;
 
@@ -278,42 +260,15 @@ public class ProxyControl extends GenericController implements NonTestElement {
                     Assertion.class, Timer.class, PreProcessor.class,
                     PostProcessor.class, SampleListener.class));
 
-    /**
-     * Tree node where the samples should be stored.
-     * This property is not persistent.
-     */
-    private JMeterTreeNode target;
-
     private String storePassword;
 
     private String keyPassword;
-
-    private JMeterTreeModel nonGuiTreeModel;
-
-    private final ArrayDeque<SamplerInfo> sampleQueue = new ArrayDeque<>();
-
-    // accessed from Swing-Thread, only
-    private String oldPrefix = null;
-
-    private transient javax.swing.Timer sampleWorkerTimer;
 
     public ProxyControl() {
         setPort(DEFAULT_PORT);
         setExcludeList(new HashSet<>());
         setIncludeList(new HashSet<>());
         setCaptureHttpHeaders(true); // maintain original behaviour
-    }
-
-    /**
-     * Set a {@link JMeterTreeModel} to be used by the ProxyControl, when used
-     * in a non-GUI environment, where the {@link JMeterTreeModel} can't be
-     * acquired through {@link GuiPackage#getTreeModel()}
-     *
-     * @param treeModel the {@link JMeterTreeModel} to be used, or {@code null} when
-     *                  the GUI model should be used
-     */
-    public void setNonGuiTreeModel(JMeterTreeModel treeModel) {
-        this.nonGuiTreeModel = treeModel;
     }
 
     public void setPort(int port) {
@@ -521,18 +476,43 @@ public class ProxyControl extends GenericController implements NonTestElement {
         return getPropertyAsString(HTTP_SAMPLER_FORMAT, DEFAULT_SAMPLER_FORMAT);
     }
 
-    /**
-     * @return the {@link JMeterTreeModel} used when run in non-GUI mode, or {@code null} when run in GUI mode
-     */
-    public JMeterTreeModel getNonGuiTreeModel() {
-        return nonGuiTreeModel;
-    }
-
     public void addConfigElement(ConfigElement config) {
         // NOOP
     }
 
-    public void startProxy() throws IOException {
+    int startRecording(int port, InetAddress address, RecordedSamples samples) throws IOException {
+        addAssertions = getAssertions();
+        groupingMode = getGroupingMode();
+        samplerRedirectAutomatically = getSamplerRedirectAutomatically();
+        samplerFollowRedirects = getSamplerFollowRedirects();
+        useKeepAlive = getUseKeepalive();
+        samplerDownloadImages = getSamplerDownloadImages();
+        notifyChildSamplerListenersOfFilteredSamples = getNotifyChildSamplerListenerOfFilteredSamplers();
+        regexMatch = getRegexMatch();
+        prepareProxy();
+        Daemon daemon = new Daemon(port, this, address);
+        try {
+            samples.start();
+            recordedSamples = samples;
+            server = daemon;
+            daemon.start();
+            return daemon.getLocalPort();
+        } catch (RuntimeException e) {
+            daemon.closeRecordingSocket();
+            throw e;
+        }
+    }
+
+    void finishRecording() throws IOException, InterruptedException {
+        try {
+            server.finishRecording();
+        } finally {
+            server = null;
+            recordedSamples.end();
+        }
+    }
+
+    private void prepareProxy() throws IOException {
         try {
             initKeyStore();
         } catch (GeneralSecurityException e) {
@@ -542,24 +522,8 @@ public class ProxyControl extends GenericController implements NonTestElement {
             log.error("Could not initialise key store", e);
             throw e;
         }
-        sampleWorkerTimer = new javax.swing.Timer(200, this::putSamplesIntoModel);
-        sampleWorkerTimer.start();
-        notifyTestListenersOfStart();
-        try {
-            server = new Daemon(getPort(), this);
-            if (getProxyPauseHTTPSample().isEmpty()) {
-                sampleGap = JMeterUtils.getPropDefault("proxy.pause", 5000);
-            } else {
-                sampleGap = Long.parseLong(getProxyPauseHTTPSample().trim());
-            }
-            server.start();
-            if (GuiPackage.getInstance() != null) {
-                GuiPackage.getInstance().register(server);
-            }
-        } catch (IOException e) {
-            log.error("Could not create HTTP(S) Test Script Recorder Proxy daemon", e);
-            throw e;
-        }
+        String pause = getProxyPauseHTTPSample().trim();
+        sampleGap = pause.isEmpty() ? JMeterUtils.getPropDefault("proxy.pause", 5000) : Long.parseLong(pause);
     }
 
     public void addExcludedPattern(String pattern) {
@@ -584,20 +548,6 @@ public class ProxyControl extends GenericController implements NonTestElement {
 
     public void clearIncludedPatterns() {
         getIncludePatterns().clear();
-    }
-
-    /** @return the target controller node */
-    public JMeterTreeNode getTarget() {
-        return target;
-    }
-
-    /**
-     * Sets the target node where samples generated by the proxy are to be stored.
-     *
-     * @param target target node to store generated samples
-     */
-    public void setTarget(JMeterTreeNode target) {
-        this.target = target;
     }
 
     /**
@@ -634,25 +584,10 @@ public class ProxyControl extends GenericController implements NonTestElement {
                 }
             }
             if (filterContentType(result) && filterUrl(sampler)) {
-                JMeterTreeNode myTarget = findTargetControllerNode();
-                @SuppressWarnings("unchecked") // OK, because find only returns correct element types
-                Collection<ConfigTestElement> defaultConfigurations = (Collection<ConfigTestElement>) findApplicableElements(
-                        myTarget, ConfigTestElement.class, false);
-                @SuppressWarnings("unchecked") // OK, because find only returns correct element types
-                Collection<Arguments> userDefinedVariables = (Collection<Arguments>) findApplicableElements(
-                        myTarget, Arguments.class, true);
-
-                removeValuesFromSampler(sampler, defaultConfigurations);
-                replaceValues(sampler, testElements, userDefinedVariables);
-                sampler.setAutoRedirects(samplerRedirectAutomatically);
-                sampler.setFollowRedirects(samplerFollowRedirects);
-                sampler.setUseKeepAlive(useKeepAlive);
-                sampler.setImageParser(samplerDownloadImages);
-                Authorization authorization = createAuthorization(testElements, result);
-                if (authorization != null) {
-                    setAuthorization(authorization, myTarget);
-                }
-                sampleQueue.add(new SamplerInfo(sampler, testElements, myTarget, getPrefixHTTPSampleName(), groupingMode));
+                sampler.removeProperty(sampler.getSchema().getHeaderManager());
+                prepareSampler(sampler, testElements, recordedSamples.getDefaults(), recordedSamples.getVariables());
+                recordedSamples.add(sampler, testElements, createAuthorization(testElements, result),
+                        getPrefixHTTPSampleName(), groupingMode, sampleGap, addAssertions);
             } else {
                 if (log.isDebugEnabled()) {
                     log.debug(
@@ -665,12 +600,23 @@ public class ProxyControl extends GenericController implements NonTestElement {
         }
         if (notifySampleListeners) {
             // SampleEvent is not passed JMeterVariables, because they don't make sense for Proxy Recording
-            notifySampleListeners(new SampleEvent(result, "WorkBench"));
+            SampleEvent event = new SampleEvent(result, "WorkBench");
+            recordedSamples.notifyListeners(event);
         } else {
             log.debug(
                     "Sample not delivered to Child Sampler Listener based on url or content-type: {} - {}",
                     result.getUrlAsString(), result.getContentType());
         }
+    }
+
+    private void prepareSampler(HTTPSamplerBase sampler, TestElement[] testElements,
+            Collection<? extends ConfigTestElement> defaults, Collection<? extends Arguments> variables) {
+        removeValuesFromSampler(sampler, defaults);
+        replaceValues(sampler, testElements, variables);
+        sampler.setAutoRedirects(samplerRedirectAutomatically);
+        sampler.setFollowRedirects(samplerFollowRedirects);
+        sampler.setUseKeepAlive(useKeepAlive);
+        sampler.setImageParser(samplerDownloadImages);
     }
 
     /**
@@ -754,27 +700,6 @@ public class ProxyControl extends GenericController implements NonTestElement {
             return url.substring(0, index+1);
         }
         return url;
-    }
-
-    public void stopProxy() {
-        if (server != null) {
-            server.stopServer();
-            if (GuiPackage.getInstance() != null) {
-                GuiPackage.getInstance().unregister(server);
-            }
-            try {
-                server.join(1000); // wait for server to stop
-            } catch (InterruptedException e) {
-                //NOOP
-                Thread.currentThread().interrupt();
-            }
-            notifyTestListenersOfEnd();
-            server = null;
-        }
-        if (sampleWorkerTimer != null) {
-            sampleWorkerTimer.stop();
-            sampleWorkerTimer = null;
-        }
     }
 
     @SuppressWarnings("JavaUtilDate")
@@ -914,52 +839,16 @@ public class ProxyControl extends GenericController implements NonTestElement {
         return JMeterUtils.getMatcher().contains(sampleContentType, pattern);
     }
 
-    /**
-     * Find if there is any AuthManager in JMeterTreeModel
-     * If there is no one, create and add it to tree
-     * Add authorization object to AuthManager
-     *
-     * @param authorization {@link Authorization}
-     * @param target        {@link JMeterTreeNode}
-     */
-    private void setAuthorization(Authorization authorization, JMeterTreeNode target) {
-        JMeterTreeModel jmeterTreeModel = getJmeterTreeModel();
-        List<JMeterTreeNode> authManagerNodes = jmeterTreeModel.getNodesOfType(AuthManager.class);
-        if (authManagerNodes.isEmpty()) {
-            try {
-                log.debug("Creating HTTP Authentication manager for authorization: {}", authorization);
-                AuthManager authManager = newAuthorizationManager(authorization);
-                jmeterTreeModel.addComponent(authManager, target);
-            } catch (IllegalUserActionException e) {
-                log.error("Failed to add Authorization Manager to target node: {}", target.getName(), e);
-            }
-        } else {
-            AuthManager authManager = (AuthManager) authManagerNodes.get(0).getTestElement();
-            authManager.addAuth(authorization);
-        }
-    }
-
-    private JMeterTreeModel getJmeterTreeModel() {
-        if (this.nonGuiTreeModel == null) {
-            return GuiPackage.getInstance().getTreeModel();
-        }
-        return this.nonGuiTreeModel;
-    }
-
-    /**
-     * Helper method to add a Response Assertion
-     * Called from AWT Event thread
-     */
-    private static void addAssertion(JMeterTreeModel model, JMeterTreeNode node) throws IllegalUserActionException {
-        ResponseAssertion ra = new ResponseAssertion();
-        ra.setProperty(TestElement.GUI_CLASS, ASSERTION_GUI);
-        ra.setName(JMeterUtils.getResString("assertion_title")); // $NON-NLS-1$
-        ra.setTestFieldResponseData();
-        model.addComponent(ra, node);
+    static ResponseAssertion newAssertion() {
+        ResponseAssertion assertion = new ResponseAssertion();
+        assertion.setProperty(TestElement.GUI_CLASS, ASSERTION_GUI);
+        assertion.setName(JMeterUtils.getResString("assertion_title")); // $NON-NLS-1$
+        assertion.setTestFieldResponseData();
+        return assertion;
     }
 
     /** Construct a new AuthManager with the provided authorization */
-    private static AuthManager newAuthorizationManager(Authorization authorization) {
+    static AuthManager newAuthorizationManager(Authorization authorization) {
         AuthManager authManager = new AuthManager();
         authManager.setProperty(TestElement.GUI_CLASS, AUTH_PANEL);
         authManager.setProperty(TestElement.TEST_CLASS, AUTH_MANAGER);
@@ -968,334 +857,36 @@ public class ProxyControl extends GenericController implements NonTestElement {
         return authManager;
     }
 
-    /**
-     * Helper method to add a Divider
-     * Called from Application Thread that needs to update GUI (JMeterTreeModel)
-     */
-    private static void addDivider(final JMeterTreeModel model, final JMeterTreeNode node) {
-        final GenericController sc = new GenericController();
-        sc.setProperty(TestElement.GUI_CLASS, LOGIC_CONTROLLER_GUI);
-        sc.setName("-------------------"); // $NON-NLS-1$
-        safelyAddComponent(model, node, sc);
-    }
-
-    private static void safelyAddComponent(
-            final JMeterTreeModel model,
-            final JMeterTreeNode node,
-            final GenericController controller) {
-        JMeterUtils.runSafe(true, () -> {
-            try {
-                model.addComponent(controller, node);
-            } catch (IllegalUserActionException e) {
-                log.error("Program error", e);
-                throw new Error(e);
-            }
-        });
-    }
-
-    /**
-     * Helper method to add a Simple Controller to contain the samplers.
-     * Called from Application Thread that needs to update GUI (JMeterTreeModel)
-     *
-     * @param model Test component tree model
-     * @param node  Node in the tree where we will add the Controller
-     * @param name  A name for the Controller
-     */
-    private static void addSimpleController(final JMeterTreeModel model, final JMeterTreeNode node, String name) {
+    static GenericController newSimpleController(String name) {
         final GenericController sc = new GenericController();
         sc.setProperty(TestElement.GUI_CLASS, LOGIC_CONTROLLER_GUI);
         sc.setName(name);
-        safelyAddComponent(model, node, sc);
+        return sc;
     }
 
-    /**
-     * Helper method to add a Transaction Controller to contain the samplers.
-     * Called from Application Thread that needs to update GUI (JMeterTreeModel)
-     *
-     * @param model Test component tree model
-     * @param node  Node in the tree where we will add the Controller
-     * @param name  A name for the Controller
-     */
-    private static void addTransactionController(final JMeterTreeModel model, final JMeterTreeNode node, String name) {
+    static TransactionController newTransactionController(String name) {
         final TransactionController sc = new TransactionController();
         sc.setIncludeTimers(false);
         sc.setProperty(TestElement.GUI_CLASS, TRANSACTION_CONTROLLER_GUI);
         sc.setName(name);
-        safelyAddComponent(model, node, sc);
+        return sc;
     }
 
-    /**
-     * Helper method to replicate any timers found within the Proxy Controller
-     * into the provided sampler, while replacing any occurrences of string _T_
-     * in the timer's configuration with the provided deltaT.
-     * Called from AWT Event thread
-     *
-     * @param model  Test component tree model
-     * @param node   Sampler node in where we will add the timers
-     * @param deltaT Time interval from the previous request
-     */
-    @SuppressWarnings("JdkObsolete")
-    private void addTimers(JMeterTreeModel model, JMeterTreeNode node, long deltaT) {
+    static TestElement newTimer(TestElement template, long deltaT) throws InvalidVariableException {
         TestPlan variables = new TestPlan();
         variables.addParameter("T", Long.toString(deltaT)); // $NON-NLS-1$
         ValueReplacer replacer = new ValueReplacer(variables);
-        JMeterTreeNode mySelf = model.getNodeOf(this);
-        if(mySelf != null) {
-            Enumeration<?> children = mySelf.children();
-            while (children.hasMoreElements()) {
-                JMeterTreeNode templateNode = (JMeterTreeNode)children.nextElement();
-                if (templateNode.isEnabled()) {
-                    TestElement template = templateNode.getTestElement();
-                    if (template instanceof Timer) {
-                        TestElement timer = (TestElement) template.clone();
-                        try {
-                            timer.setComment("Recorded:"+Long.toString(deltaT)+"ms");
-                            replacer.undoReverseReplace(timer);
-                            model.addComponent(timer, node);
-                        } catch (InvalidVariableException
-                                | IllegalUserActionException e) {
-                            // Not 100% sure, but I believe this can't happen, so
-                            // I'll log and throw an error:
-                            log.error("Program error adding timers", e);
-                            throw new Error(e);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Finds the first enabled node of a given type in the tree.
-     *
-     * @param type class of the node to be found
-     * @return the first node of the given type in the test component tree, or
-     * <code>null</code> if none was found.
-     */
-    private JMeterTreeNode findFirstNodeOfType(Class<?> type) {
-        JMeterTreeModel treeModel = getJmeterTreeModel();
-        List<JMeterTreeNode> nodes = treeModel.getNodesOfType(type);
-        for (JMeterTreeNode node : nodes) {
-            if (node.isEnabled()) {
-                return node;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Finds the controller where samplers have to be stored, that is:
-     * <ul>
-     * <li>The controller specified by the <code>target</code> property.
-     * <li>If none was specified, the first RecordingController in the tree.
-     * <li>If none is found, the first AbstractThreadGroup in the tree.
-     * </ul>
-     *
-     * @return the tree node for the controller where the proxy must store the
-     *         generated samplers.
-     */
-    public JMeterTreeNode findTargetControllerNode() {
-        JMeterTreeNode myTarget = getTarget();
-        if (myTarget != null) {
-            return myTarget;
-        }
-        myTarget = findFirstNodeOfType(RecordingController.class);
-        if (myTarget != null) {
-            return myTarget;
-        }
-        myTarget = findFirstNodeOfType(AbstractThreadGroup.class);
-        if (myTarget != null) {
-            return myTarget;
-        }
-        log.error("Program error: test script recording target not found.");
-        return null;
-    }
-
-    /**
-     * Finds all configuration objects of the given class applicable to the
-     * recorded samplers, that is:
-     * <ul>
-     * <li>All such elements directly within the HTTP(S) Test Script Recorder (these have
-     * the highest priority).
-     * <li>All such elements directly within the target controller (higher
-     * priority) or directly within any containing controller (lower priority),
-     * including the Test Plan itself (lowest priority).
-     * </ul>
-     *
-     * @param myTarget  tree node for the recording target controller.
-     * @param myClass   Class of the elements to be found.
-     * @param ascending true if returned elements should be ordered in ascending
-     *                  priority, false if they should be in descending priority.
-     * @return a collection of applicable objects of the given class.
-     */
-    // TODO - could be converted to generic class?
-    @SuppressWarnings("JdkObsolete")
-    private Collection<?> findApplicableElements(JMeterTreeNode myTarget, Class<? extends TestElement> myClass, boolean ascending) {
-        JMeterTreeModel treeModel = getJmeterTreeModel();
-        Deque<TestElement> elements = new ArrayDeque<>();
-
-        // Look for elements directly within the HTTP proxy:
-        JMeterTreeNode node = treeModel.getNodeOf(this);
-        if (node != null) {
-            Enumeration<?> kids = node.children();
-            while (kids.hasMoreElements()) {
-                JMeterTreeNode subNode = (JMeterTreeNode) kids.nextElement();
-                if (subNode.isEnabled()) {
-                    TestElement element = (TestElement) subNode.getUserObject();
-                    if (myClass.isInstance(element)) {
-                        if (ascending) {
-                            elements.addFirst(element);
-                        } else {
-                            elements.add(element);
-                        }
-                    }
-                }
-            }
-        }
-        // Look for arguments elements in the target controller or higher up:
-        for (JMeterTreeNode controller = myTarget;
-             controller != null;
-             controller = (JMeterTreeNode) controller.getParent()) {
-            Enumeration<?> kids = controller.children();
-            while (kids.hasMoreElements()) {
-                JMeterTreeNode subNode = (JMeterTreeNode) kids.nextElement();
-                if (subNode.isEnabled()) {
-                    TestElement element = (TestElement) subNode.getUserObject();
-                    if (myClass.isInstance(element)) {
-                        log.debug("Applicable: {}", element.getName());
-                        if (ascending) {
-                            elements.addFirst(element);
-                        } else {
-                            elements.add(element);
-                        }
-                    }
-
-                    // Special case for the TestPlan's Arguments sub-element:
-                    if (element instanceof TestPlan tp) {
-                        Arguments args = tp.getArguments();
-                        if (myClass.isInstance(args)) {
-                            if (ascending) {
-                                elements.addFirst(args);
-                            } else {
-                                elements.add(args);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return elements;
-    }
-
-    private void putSamplesIntoModel(ActionEvent e) {
-        // return early, as JMeterTreeModel might not been initialized yet
-        if (sampleQueue.isEmpty()) {
-            return;
-        }
-        final JMeterTreeModel treeModel = getJmeterTreeModel();
-        while (!sampleQueue.isEmpty()) {
-            SamplerInfo info = sampleQueue.poll();
-            try {
-                log.info("Add sample {} into controller {}", info.sampler.getName(), info.prefix);
-                try {
-                    long now = info.recordedAt;
-                    long deltaT = now - lastTime;
-                    boolean firstInBatch = prepareTree( treeModel, deltaT, info);
-                    if (lastTime == 0) {
-                        deltaT = 0; // Decent value for timers
-                    }
-                    lastTime = now;
-
-                    if (info.groupingMode == GROUPING_STORE_FIRST_ONLY) {
-                        if (!firstInBatch) {
-                            return; // Huh! don't store this one!
-                        }
-
-                        // If we're not storing subsequent samplers, we'll need the
-                        // first sampler to do all the work...:
-                        info.sampler.setFollowRedirects(true);
-                        info.sampler.setImageParser(true);
-                    }
-
-                    final JMeterTreeNode targetNode = getTargetNode(info.target, info.groupingMode);
-                    final JMeterTreeNode newNode = treeModel.addComponent(info.sampler, targetNode);
-                    if (firstInBatch) {
-                        if (addAssertions) {
-                            addAssertion(treeModel, newNode);
-                        }
-                        addTimers(treeModel, newNode, deltaT);
-                    }
-                    addTestElements(treeModel, info.testElements, newNode);
-                } catch (IllegalUserActionException ex) {
-                    log.error("Error placing sampler", ex);
-                    JMeterUtils.reportErrorToUser(ex.getMessage());
-                }
-            } catch (Exception ex) {
-                log.error("Error placing sampler", ex);
-                JMeterUtils.reportErrorToUser(ex.getMessage());
-            }
-        }
-    }
-
-    private void addTestElements(final JMeterTreeModel treeModel, TestElement[] testElements,
-            final JMeterTreeNode newNode) throws IllegalUserActionException {
-        if (testElements == null) {
-            return;
-        }
-        for (TestElement testElement : testElements) {
-            if (isAddableTestElement(testElement)) {
-                treeModel.addComponent(testElement, newNode);
-            }
-        }
-    }
-
-    private boolean prepareTree(final JMeterTreeModel treeModel,
-            long deltaT, SamplerInfo info) {
-        HTTPSamplerBase sampler = info.sampler;
-        JMeterTreeNode myTarget = info.target;
-        int cachedGroupingMode = info.groupingMode;
-        boolean prefixChanged = false;
-        if (oldPrefix == null || !oldPrefix.equals(info.prefix)) {
-            oldPrefix = info.prefix;
-            prefixChanged = true;
-        }
-        if (deltaT > sampleGap || prefixChanged) {
-            String controllerName = Objects.toString(getPrefixHTTPSampleName(), sampler.getName());
-            if (!myTarget.isLeaf() && cachedGroupingMode == GROUPING_ADD_SEPARATORS) {
-                addDivider(treeModel, myTarget);
-            }
-            if (cachedGroupingMode == GROUPING_IN_SIMPLE_CONTROLLERS) {
-                addSimpleController(treeModel, myTarget, controllerName);
-            }
-            if (cachedGroupingMode == GROUPING_IN_TRANSACTION_CONTROLLERS) {
-                addTransactionController(treeModel, myTarget, controllerName);
-            }
-            return true;// Remember this was first in its batch
-        }
-        return false;
-    }
-
-    private static JMeterTreeNode getTargetNode(JMeterTreeNode origTarget, int cachedGroupingMode) {
-        if (cachedGroupingMode == GROUPING_IN_SIMPLE_CONTROLLERS ||
-                cachedGroupingMode == GROUPING_IN_TRANSACTION_CONTROLLERS) {
-            // Find the last controller in the target to store the
-            // sampler there:
-            for (int i = origTarget.getChildCount() - 1; i >= 0; i--) {
-                JMeterTreeNode currentNode = (JMeterTreeNode) origTarget.getChildAt(i);
-                if (currentNode.getTestElement() instanceof GenericController) {
-                    return currentNode;
-                }
-            }
-        }
-        return origTarget;
+        TestElement timer = (TestElement) template.clone();
+        timer.setComment("Recorded:" + deltaT + "ms");
+        replacer.undoReverseReplace(timer);
+        return timer;
     }
 
     /**
      * @param testElement {@link TestElement} to add
      * @return true if testElement can be added to Sampler
      */
-    private boolean isAddableTestElement(
+    boolean isAddableTestElement(
             TestElement testElement) {
         if (hasCorrectInterface(testElement, addableInterfaces)) {
             if (testElement.getProperty(TestElement.GUI_CLASS) != null) {
@@ -1439,76 +1030,6 @@ public class ProxyControl extends GenericController implements NonTestElement {
             }
         } catch (InvalidVariableException e) {
             log.warn("Invalid variables included for replacement into recorded sample", e);
-        }
-    }
-
-    /**
-     * This will notify sample listeners directly within the Proxy of the
-     * sampling that just occurred -- so that we have a means to record the
-     * server's responses as we go.
-     *
-     * @param event sampling event to be delivered
-     */
-    @SuppressWarnings("JdkObsolete")
-    private void notifySampleListeners(SampleEvent event) {
-        JMeterTreeModel treeModel = getJmeterTreeModel();
-        JMeterTreeNode myNode = treeModel.getNodeOf(this);
-        if(myNode != null) {
-            Enumeration<?> kids = myNode.children();
-            while (kids.hasMoreElements()) {
-                JMeterTreeNode subNode = (JMeterTreeNode)kids.nextElement();
-                if (subNode.isEnabled()) {
-                    TestElement testElement = subNode.getTestElement();
-                    if (testElement instanceof SampleListener sampleListener) {
-                        sampleListener.sampleOccurred(event);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * This will notify test listeners directly within the Proxy that the 'test'
-     * (here meaning the proxy recording) has started.
-     */
-    @SuppressWarnings("JdkObsolete")
-    private void notifyTestListenersOfStart() {
-        JMeterTreeModel treeModel = getJmeterTreeModel();
-        JMeterTreeNode myNode = treeModel.getNodeOf(this);
-        if(myNode != null) {
-            Enumeration<?> kids = myNode.children();
-            while (kids.hasMoreElements()) {
-                JMeterTreeNode subNode = (JMeterTreeNode)kids.nextElement();
-                if (subNode.isEnabled()) {
-                    TestElement testElement = subNode.getTestElement();
-                    if (testElement instanceof TestStateListener testStateListener) {
-                        TestBeanHelper.prepare(testElement);
-                        testStateListener.testStarted();
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * This will notify test listeners directly within the Proxy that the 'test'
-     * (here meaning the proxy recording) has ended.
-     */
-    @SuppressWarnings("JdkObsolete")
-    private void notifyTestListenersOfEnd() {
-        JMeterTreeModel treeModel = getJmeterTreeModel();
-        JMeterTreeNode myNode = treeModel.getNodeOf(this);
-        if (myNode != null) {
-            Enumeration<?> kids = myNode.children();
-            while (kids.hasMoreElements()) {
-                JMeterTreeNode subNode = (JMeterTreeNode) kids.nextElement();
-                if (subNode.isEnabled()) {
-                    TestElement testElement = subNode.getTestElement();
-                    if (testElement instanceof TestStateListener testStateListener) { // TL - TE
-                        testStateListener.testEnded();
-                    }
-                }
-            }
         }
     }
 
@@ -1718,28 +1239,6 @@ public class ProxyControl extends GenericController implements NonTestElement {
 
     public static boolean isDynamicMode() {
         return KEYSTORE_MODE == KeystoreMode.DYNAMIC_KEYSTORE;
-    }
-
-    /**
-     * Holds information about a sampler at the time of recording by the HTTP proxy
-     */
-    private static class SamplerInfo implements Serializable {
-        private static final long serialVersionUID = 1L;
-        private final HTTPSamplerBase sampler;
-        private final transient TestElement[] testElements;
-        private final JMeterTreeNode target;
-        private final String prefix;
-        private final int groupingMode;
-        private final long recordedAt;
-
-        private SamplerInfo(HTTPSamplerBase sampler, TestElement[] testElements, JMeterTreeNode target, String prefix, int groupingMode) {
-            this.sampler = sampler;
-            this.testElements = testElements;
-            this.target = target;
-            this.prefix = prefix;
-            this.groupingMode = groupingMode;
-            this.recordedAt = System.currentTimeMillis();
-        }
     }
 
 }

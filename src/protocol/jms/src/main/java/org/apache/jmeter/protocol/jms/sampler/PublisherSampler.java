@@ -37,7 +37,6 @@ import org.apache.jmeter.protocol.jms.Utils;
 import org.apache.jmeter.protocol.jms.client.ClientPool;
 import org.apache.jmeter.protocol.jms.client.InitialContextFactory;
 import org.apache.jmeter.protocol.jms.client.Publisher;
-import org.apache.jmeter.protocol.jms.control.gui.JMSPublisherGui;
 import org.apache.jmeter.protocol.jms.sampler.render.MessageRenderer;
 import org.apache.jmeter.protocol.jms.sampler.render.Renderers;
 import org.apache.jmeter.samplers.SampleResult;
@@ -61,6 +60,14 @@ import jakarta.jms.Message;
  * This class implements the JMS Publisher sampler.
  */
 public class PublisherSampler extends BaseJMSSampler implements TestStateListener {
+
+    public static final String USE_FILE_RSC = "jms_use_file";
+    public static final String USE_RANDOM_RSC = "jms_use_random_file";
+    public static final String USE_TEXT_RSC = "jms_use_text";
+    public static final String TEXT_MSG_RSC = "jms_text_message";
+    public static final String MAP_MSG_RSC = "jms_map_message";
+    public static final String OBJECT_MSG_RSC = "jms_object_message";
+    public static final String BYTES_MSG_RSC = "jms_bytes_message";
 
     /** Encoding value to sent data as is (no variabilisation) **/
     public static final String RAW_DATA = "<RAW>";
@@ -228,18 +235,18 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
 
             for (int idx = 0; idx < loop; idx++) {
                 Message msg;
-                if (JMSPublisherGui.TEXT_MSG_RSC.equals(type)) {
+                if (TEXT_MSG_RSC.equals(type)) {
                     String tmsg = getRenderedContent(String.class, TEXT_FILE_EXTS);
                     msg = publisher.publish(tmsg, getDestination(), msgProperties, deliveryMode, priority, expiration);
                     buffer.append(tmsg);
-                } else if (JMSPublisherGui.MAP_MSG_RSC.equals(type)) {
+                } else if (MAP_MSG_RSC.equals(type)) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> map = getRenderedContent(Map.class, TEXT_FILE_EXTS);
                     msg = publisher.publish(map, getDestination(), msgProperties, deliveryMode, priority, expiration);
-                } else if (JMSPublisherGui.OBJECT_MSG_RSC.equals(type)) {
+                } else if (OBJECT_MSG_RSC.equals(type)) {
                     Serializable omsg = getRenderedContent(Serializable.class, TEXT_FILE_EXTS);
                     msg = publisher.publish(omsg, getDestination(), msgProperties, deliveryMode, priority, expiration);
-                } else if (JMSPublisherGui.BYTES_MSG_RSC.equals(type)) {
+                } else if (BYTES_MSG_RSC.equals(type)) {
                     byte[] bmsg = getRenderedContent(byte[].class, BIN_FILE_EXTS);
                     msg = publisher.publish(bmsg, getDestination(), msgProperties, deliveryMode, priority, expiration);
                 } else {
@@ -298,7 +305,7 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
     protected static Cache<Object, Object> buildCache(String configChoice) {
         Caffeine<Object, Object> cacheBuilder = Caffeine.newBuilder();
         switch (configChoice) {
-            case JMSPublisherGui.USE_FILE_RSC -> cacheBuilder.maximumSize(1);
+            case USE_FILE_RSC -> cacheBuilder.maximumSize(1);
             default -> cacheBuilder.expireAfterWrite(0, TimeUnit.MILLISECONDS).maximumSize(0);
         }
         return cacheBuilder.build();
@@ -307,8 +314,8 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
     /** Gets file path to use **/
     private String getFilePath(String... ext) {
         return switch (getConfigChoice()) {
-            case JMSPublisherGui.USE_FILE_RSC -> getInputFile();
-            case JMSPublisherGui.USE_RANDOM_RSC -> FSERVER.getRandomFile(getRandomPath(), ext).getAbsolutePath();
+            case USE_FILE_RSC -> getInputFile();
+            case USE_RANDOM_RSC -> FSERVER.getRandomFile(getRandomPath(), ext).getAbsolutePath();
             default -> throw new IllegalArgumentException("Type of input not handled:" + getConfigChoice());
         };
     }
@@ -323,7 +330,7 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
      **/
     private <T> T getRenderedContent(Class<T> type, String[] fileExts) {
         MessageRenderer<T> renderer = Renderers.getInstance(type);
-        if (getConfigChoice().equals(JMSPublisherGui.USE_TEXT_RSC)) {
+        if (getConfigChoice().equals(USE_TEXT_RSC)) {
             return renderer.getValueFromText(getTextMessage());
         } else {
             return renderer.getValueFromFile(getFilePath(fileExts), getFileEncoding(), !isRaw(), fileCache);
@@ -344,18 +351,15 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
      * set the source of the message
      *
      * @param choice
-     *            source of the messages. One of
-     *            {@link JMSPublisherGui#USE_FILE_RSC},
-     *            {@link JMSPublisherGui#USE_RANDOM_RSC} or
-     *            JMSPublisherGui#USE_TEXT_RSC
+     *            source of the messages: file, random file, or text
      */
     public void setConfigChoice(String choice) {
         setProperty(CONFIG_CHOICE, choice);
     }
 
     // These static variables are only used to convert existing files
-    private static final String USE_FILE_LOCALNAME = JMeterUtils.getResString(JMSPublisherGui.USE_FILE_RSC);
-    private static final String USE_RANDOM_LOCALNAME = JMeterUtils.getResString(JMSPublisherGui.USE_RANDOM_RSC);
+    private static final String USE_FILE_LOCALNAME = JMeterUtils.getResString(USE_FILE_RSC);
+    private static final String USE_RANDOM_LOCALNAME = JMeterUtils.getResString(USE_RANDOM_RSC);
 
     /**
      * return the source of the message Converts from old JMX files which used
@@ -366,11 +370,11 @@ public class PublisherSampler extends BaseJMSSampler implements TestStateListene
     public String getConfigChoice() {
         // Allow for the old JMX file which used the local language string
         String config = getPropertyAsString(CONFIG_CHOICE);
-        if (config.equals(USE_FILE_LOCALNAME) || config.equals(JMSPublisherGui.USE_FILE_RSC)) {
-            return JMSPublisherGui.USE_FILE_RSC;
+        if (config.equals(USE_FILE_LOCALNAME) || config.equals(USE_FILE_RSC)) {
+            return USE_FILE_RSC;
         }
-        if (config.equals(USE_RANDOM_LOCALNAME) || config.equals(JMSPublisherGui.USE_RANDOM_RSC)) {
-            return JMSPublisherGui.USE_RANDOM_RSC;
+        if (config.equals(USE_RANDOM_LOCALNAME) || config.equals(USE_RANDOM_RSC)) {
+            return USE_RANDOM_RSC;
         }
         return config; // will be the 3rd option, which is not checked
                        // specifically

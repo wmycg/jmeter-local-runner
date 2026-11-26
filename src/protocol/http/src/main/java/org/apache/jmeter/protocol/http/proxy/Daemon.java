@@ -19,14 +19,17 @@ package org.apache.jmeter.protocol.http.proxy;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
-import org.apache.jmeter.gui.Stoppable;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +38,7 @@ import org.slf4j.LoggerFactory;
  * Web daemon thread. Creates main socket on port configured port (8888 by default) and listens on it
  * forever. For each client request, creates a Proxy thread to handle the request.
  */
-public class Daemon extends Thread implements Stoppable {
+public class Daemon extends Thread {
 
     private static final Logger log = LoggerFactory.getLogger(Daemon.class);
 
@@ -53,7 +56,12 @@ public class Daemon extends Thread implements Stoppable {
     private final ServerSocket mainSocket;
 
     /** True if the Daemon is currently running. */
-    private volatile boolean running;
+    private volatile boolean running = true;
+
+    private final boolean localRecording;
+
+    // Populated only by the accept thread. The caller reads it after joining that thread.
+    private final List<Proxy> recordingWorkers = new ArrayList<>();
 
     /** The target which will receive the generated JMeter test components. */
     private final ProxyControl target;
@@ -97,13 +105,27 @@ public class Daemon extends Thread implements Stoppable {
      * @throws SocketException when something is wrong on the underlying protocol layer
      */
     public Daemon(int port, ProxyControl target, Class<? extends Proxy> proxyClass) throws IOException {
+        this(port, target, proxyClass, null);
+    }
+
+    Daemon(int port, ProxyControl target, InetAddress bindAddress) throws IOException {
+        this(port, target, Proxy.class, bindAddress);
+    }
+
+    private Daemon(int port, ProxyControl target, Class<? extends Proxy> proxyClass, InetAddress bindAddress)
+            throws IOException {
         super("HTTP Proxy Daemon");
         this.target = target;
         this.daemonPort = port;
         this.proxyClass = proxyClass;
+        this.localRecording = bindAddress != null;
         log.info("Creating Daemon Socket on port: {}", daemonPort);
-        mainSocket = new ServerSocket(daemonPort);
+        mainSocket = new ServerSocket(daemonPort, 0, bindAddress);
         mainSocket.setSoTimeout(ACCEPT_TIMEOUT);
+    }
+
+    int getLocalPort() {
+        return mainSocket.getLocalPort();
     }
 
     /**
@@ -112,7 +134,6 @@ public class Daemon extends Thread implements Stoppable {
      */
     @Override
     public void run() {
-        running = true;
         log.info("Test Script Recorder up and running!");
 
         // Maps to contain page and form encodings
@@ -129,7 +150,14 @@ public class Daemon extends Thread implements Stoppable {
                         // Pass request to new proxy thread
                         Proxy thd = proxyClass.getDeclaredConstructor().newInstance();
                         thd.configure(clientSocket, target, pageEncodings, formEncodings);
+                        if (localRecording) {
+                            recordingWorkers.removeIf(worker -> !worker.isAlive());
+                            thd.setDaemon(true);
+                            recordingWorkers.add(thd);
+                        }
                         thd.start();
+                    } else {
+                        clientSocket.close();
                     }
                 } catch (InterruptedIOException ignored) {
                     // Timeout occurred. Ignore, and keep looping until we're
@@ -138,7 +166,9 @@ public class Daemon extends Thread implements Stoppable {
             }
             log.info("HTTP(S) Test Script Recorder stopped");
         } catch (Exception e) {
-            log.warn("HTTP(S) Test Script Recorder stopped", e);
+            if (running) {
+                log.warn("HTTP(S) Test Script Recorder stopped", e);
+            }
         } finally {
             JOrphanUtils.closeQuietly(mainSocket);
         }
@@ -149,8 +179,30 @@ public class Daemon extends Thread implements Stoppable {
      *
      * see #ACCEPT_TIMEOUT
      */
-    @Override
     public void stopServer() {
         running = false;
+    }
+
+    void closeRecordingSocket() {
+        stopServer();
+        JOrphanUtils.closeQuietly(mainSocket);
+    }
+
+    void finishRecording() throws IOException, InterruptedException {
+        closeRecordingSocket();
+        join();
+        for (Proxy worker : recordingWorkers) {
+            worker.cancelPendingClient();
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        for (Proxy worker : recordingWorkers) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining > 0 && worker.isAlive()) {
+                worker.join(Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)));
+            }
+            if (worker.isAlive()) {
+                throw new IOException("Timed out waiting for HTTP recorder requests to finish");
+            }
+        }
     }
 }

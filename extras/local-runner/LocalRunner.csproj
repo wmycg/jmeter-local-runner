@@ -1,0 +1,44 @@
+<!--
+Licensed to the Apache Software Foundation (ASF) under one or more
+contributor license agreements.  See the NOTICE file distributed with
+this work for additional information regarding copyright ownership.
+The ASF licenses this file to you under the Apache License, Version 2.0
+(the "License"); you may not use this file except in compliance with
+the License.  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>JMeter.LocalRunner</AssemblyName>
+    <JMeterImages>../../src/core/src/main/resources/org/apache/jmeter/images</JMeterImages>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(JMeterImages)/toolbar/22x22/*.png" LogicalName="Toolbar.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(JMeterImages)/tree/19x19/*.png" LogicalName="Tree.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CopyRuntimeLicenses" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE"
+          DestinationFolder="$(PublishDir)licenses/%(ResolvedRuntimePack.Identity)"
+          Condition="Exists('%(ResolvedRuntimePack.PackageDirectory)/LICENSE')" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
+          DestinationFolder="$(PublishDir)licenses/%(ResolvedRuntimePack.Identity)"
+          Condition="Exists('%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT')" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFolder="$(PublishDir)licenses/%(ResolvedRuntimePack.Identity)"
+          Condition="'%(ResolvedRuntimePack.FrameworkName)' != 'Microsoft.AspNetCore.App' and Exists('%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+  </Target>
+</Project>

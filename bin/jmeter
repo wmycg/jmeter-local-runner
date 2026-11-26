@@ -48,7 +48,6 @@
 ##                    Defaults to "-Duser.language=en -Duser.region=EN"
 ##
 ##   JMETER_OPTS      (Optional) Java runtime options used when JMeter is started.
-##                    Special options for operating systems might be added by JMeter.
 ##
 ##   ==============================================
 
@@ -116,7 +115,7 @@ if [ -z "$JAVA_HOME" ]; then
 fi
 
 # Module access for modern Java versions (required for JMeter components)
-JAVA_OPTS="--add-opens java.desktop/sun.awt=ALL-UNNAMED --add-opens java.desktop/sun.swing=ALL-UNNAMED --add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED --add-opens java.desktop/java.awt=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED --add-opens=java.desktop/sun.awt.shell=ALL-UNNAMED"
+JAVA_OPTS="--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED"
 
 # Minimal version to run JMeter
 MINIMAL_VERSION=17
@@ -129,22 +128,6 @@ if [ "$CURRENT_VERSION" -lt "$MINIMAL_VERSION" ]; then
     echo "ERROR: Java version $CURRENT_VERSION is too low. JMeter requires Java $MINIMAL_VERSION or higher."
     exit 1
 fi
-
-: "${JMETER_OPTS:=""}"
-case `uname` in
-   Darwin*)
-   # Add Mac-specific properties - should be ignored elsewhere (Bug 47064)
-   if [ -f ${PRGDIR}/../xdocs/images/jmeter_square.png ]; then
-       JMETER_OPTS="${JMETER_OPTS} -Xdock:icon=${PRGDIR}/../xdocs/images/jmeter_square.png"
-   elif [ -f ${PRGDIR}/../docs/images/jmeter_square.png ]; then
-       JMETER_OPTS="${JMETER_OPTS} -Xdock:icon=${PRGDIR}/../docs/images/jmeter_square.png"
-   fi
-   # Note: macOS still shows "java" process name (see https://bugs.openjdk.java.net/browse/JDK-8173753)
-   # The workaround could be to distribute *.dmg bundle
-   JMETER_OPTS="${JMETER_OPTS} -Xdock:name=JMeter -Xdock:icon=${PRGDIR}/../docs/images/jmeter_square.png -Dapple.laf.useScreenMenuBar=true -Dapple.eawt.quitStrategy=CLOSE_ALL_WINDOWS"
-   ;;
-esac
-
 
 #
 # Original page has disappeared, it is now only available at:
@@ -159,7 +142,7 @@ esac
 #   of those unless we use the table or tree listeners on heavy runs.
 #   Life length of minutes to several hours, from creation to start of next run.
 #
-# - Per-work-session objects (test plans, GUIs,...).
+# - Per-process objects (such as the JMeter configuration).
 #   Life length: for the life of the JVM.
 
 # This is the base heap size -- you may increase or decrease it to fit your

@@ -17,14 +17,16 @@
 
 package org.apache.jmeter.assertions;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.xml.parsers.FactoryConfigurationError;
 import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.transform.TransformerException;
 
-import org.apache.jmeter.assertions.gui.XPath2Panel;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
@@ -229,8 +231,8 @@ public class XPath2AssertionTest {
         testDoc.appendChild(el);
         String namespaces = "a=http://www.w3.org/2003/01/geo/wgs84_pos# b=http://www.w3.org/2003/01/geo/wgs85_pos#";
         String xPathQuery = "//Employees/b:Employee[1]/a:ag";
-        assertTrue(XPath2Panel.validXPath(xPathQuery, false, namespaces), "When the user give namspaces, the result of validation should be true");
-        namespaces = "a=http://www.w3.org/2003/01/geo/wgs84_pos#";
-        assertFalse(XPath2Panel.validXPath(xPathQuery, false, namespaces), "When the user doesn't give namspaces, the result of validation should be false");
+        assertDoesNotThrow(() -> XPathUtil.validateXPath2(testDoc, xPathQuery, namespaces));
+        String missingNamespace = "a=http://www.w3.org/2003/01/geo/wgs84_pos#";
+        assertThrows(TransformerException.class, () -> XPathUtil.validateXPath2(testDoc, xPathQuery, missingNamespace));
     }
 }

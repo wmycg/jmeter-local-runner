@@ -20,7 +20,6 @@ package org.apache.jmeter.save;
 import java.io.BufferedReader;
 import java.io.CharArrayWriter;
 import java.io.FileInputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -41,8 +40,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-
-import javax.swing.table.DefaultTableModel;
 
 import org.apache.jmeter.reporters.ResultCollector;
 import org.apache.jmeter.samplers.SampleEvent;
@@ -692,64 +689,6 @@ public final class CSVSaveService {
                     writer.write(DELIM);
                 }
                 Object item = row.get(idy);
-                writer.write(quoteDelimiters(String.valueOf(item), SPECIALS));
-            }
-            writer.write(LINE_SEP);
-        }
-    }
-
-    /**
-     * Method saves aggregate statistics (with header names) as CSV from a table
-     * model. Same as {@link #saveCSVStats(List, Writer, String[])} except
-     * that there is no need to create a List containing the data.
-     *
-     * @param model
-     *            table model containing the data
-     * @param writer
-     *            output file
-     * @throws IOException
-     *             when writing to <code>writer</code> fails
-     */
-    public static void saveCSVStats(DefaultTableModel model, FileWriter writer)
-            throws IOException {
-        saveCSVStats(model, writer, true);
-    }
-
-    /**
-     * Method saves aggregate statistics as CSV from a table model. Same as
-     * {@link #saveCSVStats(List, Writer, String[])} except that there is no
-     * need to create a List containing the data.
-     *
-     * @param model
-     *            table model containing the data
-     * @param writer
-     *            output file
-     * @param saveHeaders
-     *            whether or not to save headers
-     * @throws IOException
-     *             when writing to <code>writer</code> fails
-     */
-    public static void saveCSVStats(DefaultTableModel model, FileWriter writer,
-            boolean saveHeaders) throws IOException {
-        final char DELIM = ',';
-        final char[] SPECIALS = new char[] { DELIM, QUOTING_CHAR };
-        final int columns = model.getColumnCount();
-        final int rows = model.getRowCount();
-        if (saveHeaders) {
-            for (int i = 0; i < columns; i++) {
-                if (i > 0) {
-                    writer.write(DELIM);
-                }
-                writer.write(quoteDelimiters(model.getColumnName(i), SPECIALS));
-            }
-            writer.write(LINE_SEP);
-        }
-        for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < columns; column++) {
-                if (column > 0) {
-                    writer.write(DELIM);
-                }
-                Object item = model.getValueAt(row, column);
                 writer.write(quoteDelimiters(String.valueOf(item), SPECIALS));
             }
             writer.write(LINE_SEP);

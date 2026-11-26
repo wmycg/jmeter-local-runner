@@ -31,9 +31,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -377,24 +375,6 @@ public class SaveService {
 
     static String getFileVersion(){
         return SaveService.fileVersion;
-    }
-
-    // Allow test code to check for spurious class references
-    static List<String> checkClasses(){
-        final ClassLoader classLoader = SaveService.class.getClassLoader();
-        List<String> missingClasses = new ArrayList<>();
-        for (Object clazz : classToAlias.keySet()) {
-            String name = (String) clazz;
-            if (!NameUpdater.isMapped(name)) {// don't bother checking class is present if it is to be updated
-                try {
-                    Class.forName(name, false, classLoader);
-                } catch (ClassNotFoundException e) {
-                        log.error("Unexpected entry in saveservice.properties; class does not exist and is not upgraded: {}", name);
-                        missingClasses.add(name);
-                }
-            }
-        }
-        return missingClasses;
     }
 
     private static void checkVersions() {

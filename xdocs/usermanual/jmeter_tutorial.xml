@@ -126,7 +126,6 @@ The folders inside of <code>src</code>
     when you want to update the contents of the resulting source/binary archive</dd>
   <dt><code>examples</code></dt><dd>example sampler demonstrating how to use the new bean framework</dd>
   <dt><code>functions</code></dt><dd>standard functions used by all components</dd>
-  <dt><code>generator</code></dt><dd>code to generate a test plan with all elements. Used for testing the distribution</dd>
   <dt><code>jorphan</code></dt><dd>utility classes providing common utility functions</dd>
   <dt><code>launcher</code></dt><dd>code to help start and stop JMeter through API</dd>
   <dt><code>licenses</code></dt><dd>contains information about the licenses used in JMeters dependencies</dd>
@@ -923,7 +922,7 @@ Here are some example commands.
 </p>
 
 <dl>
-  <dt><code>./gradlew runGui</code></dt><dd>Build and start JMeter GUI</dd>
+  <dt><code>gradlew.bat runGui</code></dt><dd>Build and start the native JMeter desktop on Windows</dd>
   <dt><code>./gradlew createDist</code></dt><dd>Build project and copy relevant jar files to <code>./lib</code> folder</dd>
   <dt><code>./gradlew :src:dist:previewSite</code></dt><dd>Creates preview of a site to <code>./build/docs/site</code></dd>
 </dl>

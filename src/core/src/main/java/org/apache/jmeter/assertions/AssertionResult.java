@@ -21,7 +21,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.jmeter.gui.Searchable;
+import org.apache.jmeter.testelement.Searchable;
 
 /**
  * Implements Response Assertion checking.

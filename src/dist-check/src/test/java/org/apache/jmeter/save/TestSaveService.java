@@ -20,7 +20,6 @@ package org.apache.jmeter.save;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -28,11 +27,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.util.JMeterUtils;
+import org.apache.jmeter.util.NameUpdater;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.xml.security.Init;
 import org.apache.xml.security.c14n.Canonicalizer;
@@ -47,6 +50,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 
 public class TestSaveService extends JMeterTestCase {
+
+    private static final Set<String> LEGACY_VISUALIZER_METADATA = Set.of(
+            "org.apache.jmeter.visualizers.AssertionVisualizer",
+            "org.apache.jmeter.visualizers.ComparisonVisualizer",
+            "org.apache.jmeter.visualizers.GraphVisualizer",
+            "org.apache.jmeter.visualizers.MailerVisualizer",
+            "org.apache.jmeter.visualizers.PropertyControlGui",
+            "org.apache.jmeter.visualizers.RespTimeGraphVisualizer",
+            "org.apache.jmeter.visualizers.SimpleDataWriter",
+            "org.apache.jmeter.visualizers.StatGraphVisualizer",
+            "org.apache.jmeter.visualizers.StatVisualizer",
+            "org.apache.jmeter.visualizers.SummaryReport",
+            "org.apache.jmeter.visualizers.TableVisualizer",
+            "org.apache.jmeter.visualizers.ViewResultsFullVisualizer",
+            "org.apache.jmeter.visualizers.backend.BackendListenerGui");
 
     // testLoadAndSave test files
     private static final String[] FILES = new String[] {
@@ -167,11 +185,32 @@ public class TestSaveService extends JMeterTestCase {
     }
 
     @Test
-    public void testClasses(){
-        List<String> missingClasses = SaveService.checkClasses();
-        if (!missingClasses.isEmpty()) {
-            fail("One or more classes not found:"+missingClasses);
+    public void testClasses() throws IOException {
+        Properties aliases = SaveService.loadProperties();
+        List<String> missingClasses = new ArrayList<>();
+        for (String alias : aliases.stringPropertyNames()) {
+            if (alias.startsWith("_")) {
+                continue;
+            }
+            String className = aliases.getProperty(alias);
+            if (NameUpdater.isMapped(className) || isLegacyGuiMetadata(className)) {
+                continue;
+            }
+            try {
+                Class.forName(className, false, SaveService.class.getClassLoader());
+            } catch (ClassNotFoundException e) {
+                missingClasses.add(className);
+            }
         }
+        assertEquals(List.of(), missingClasses, "SaveService aliases with missing runtime classes");
+    }
+
+    private static boolean isLegacyGuiMetadata(String className) {
+        // LDAPArgument remains an engine object at its original serialized class name.
+        if ("org.apache.jmeter.protocol.ldap.config.gui.LDAPArgument".equals(className)) {
+            return false;
+        }
+        return className.contains(".gui.") || LEGACY_VISUALIZER_METADATA.contains(className);
     }
 
     /**

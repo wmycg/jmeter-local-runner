@@ -22,7 +22,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 
-import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.save.SaveService;
 import org.apache.jmeter.services.FileServer;
 import org.apache.jmeter.testelement.TestElement;
@@ -34,7 +33,7 @@ import org.apache.jorphan.util.StringUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class IncludeController extends GenericController implements ReplaceableController {
+public class IncludeController extends GenericController implements PlanReplaceableController {
     private static final Logger log = LoggerFactory.getLogger(IncludeController.class);
 
     private static final long serialVersionUID = 241L;
@@ -44,8 +43,7 @@ public class IncludeController extends GenericController implements ReplaceableC
                 "includecontroller.prefix", //$NON-NLS-1$
                 ""); //$NON-NLS-1$
 
-    private HashTree subtree = null;
-    private TestElement sub = null;
+    private transient HashTree subtree;
 
     /**
      * No-arg constructor
@@ -66,25 +64,6 @@ public class IncludeController extends GenericController implements ReplaceableC
         return new PropertiesAccessor<>(this, getSchema());
     }
 
-    @Override
-    public Object clone() {
-        // TODO - fix so that this is only called once per test, instead of at every clone
-        // Perhaps save previous filename, and only load if it has changed?
-        this.resolveReplacementSubTree(null);
-        IncludeController clone = (IncludeController) super.clone();
-        clone.setIncludePath(this.getIncludePath());
-        if (this.subtree != null) {
-            if (this.subtree.size() == 1) {
-                for (Object o : this.subtree.keySet()) {
-                    this.sub = (TestElement) o;
-                }
-            }
-            clone.subtree = (HashTree)this.subtree.clone();
-            clone.sub = this.sub==null ? null : (TestElement) this.sub.clone();
-        }
-        return clone;
-    }
-
     /**
      * In the event an user wants to include an external JMX test plan
      * the GUI would call this.
@@ -102,22 +81,14 @@ public class IncludeController extends GenericController implements ReplaceableC
         return get(getSchema().getIncludePath());
     }
 
-    /**
-     * The way ReplaceableController works is clone is called first,
-     * followed by replace(HashTree) and finally getReplacement().
-     */
     @Override
-    public HashTree getReplacementSubTree() {
+    public HashTree getReplacementSubTree(HashTree plan) {
+        subtree = loadIncludedElements();
         return subtree;
     }
 
     public TestElement getReplacementElement() {
-        return sub;
-    }
-
-    @Override
-    public void resolveReplacementSubTree(JMeterTreeNode context) {
-        this.subtree = this.loadIncludedElements();
+        return subtree != null && subtree.size() == 1 ? (TestElement) subtree.getArray()[0] : null;
     }
 
     /**

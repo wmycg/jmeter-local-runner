@@ -17,7 +17,6 @@
 
 package org.apache.jmeter.testelement
 
-import org.apache.jmeter.gui.JMeterGUIComponent
 import org.apache.jmeter.testelement.schema.BaseTestElementSchema
 import org.apache.jmeter.testelement.schema.BooleanPropertyDescriptor
 import org.apache.jmeter.testelement.schema.ClassPropertyDescriptor
@@ -37,8 +36,8 @@ public abstract class TestElementSchema : BaseTestElementSchema() {
         by string("TestElement.name")
     public val comments: StringPropertyDescriptor<TestElementSchema>
         by string("TestPlan.comments")
-    public val guiClass: ClassPropertyDescriptor<TestElementSchema, JMeterGUIComponent>
-        by classProperty(JMeterGUIComponent::class, "TestElement.gui_class")
+    public val guiClass: StringPropertyDescriptor<TestElementSchema>
+        by string("TestElement.gui_class")
     public val testClass: ClassPropertyDescriptor<TestElementSchema, Any>
         by classProperty(Any::class, "TestElement.test_class")
     public val enabled: BooleanPropertyDescriptor<TestElementSchema>

@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase;
+import org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy;
 import org.apache.jmeter.testelement.property.CollectionProperty;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
@@ -49,7 +49,7 @@ public class TestCookieManagerThreadIteration {
     public void testJmeterVariableCookieWhenThreadIterationIsANewUser() {
         jmvars.putObject(SAME_USER, true);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         CookieManager cookieManager = new CookieManager();
         cookieManager.setControlledByThread(true);
         sampler.setCookieManager(cookieManager);
@@ -62,7 +62,7 @@ public class TestCookieManagerThreadIteration {
     public void testJmeterVariableCookieWhenThreadIterationIsSameUser() {
         jmvars.putObject(SAME_USER, false);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         CookieManager cookieManager = new CookieManager();
         cookieManager.setControlledByThread(true);
         sampler.setCookieManager(cookieManager);

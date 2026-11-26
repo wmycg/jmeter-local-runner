@@ -1938,12 +1938,12 @@ JMETER-SERVER</source>
 <description>Validation is the name of the feature used to rapidly validate a Thread Group runs fine</description>
 <properties>
 <property name="testplan_validation.tree_cloner_class">
-    Default implementation is <source>org.apache.jmeter.gui.action.validation.TreeClonerForValidation</source>
+    Default implementation is <source>org.apache.jmeter.validation.ComponentTreeClonerForValidation</source>
     It runs validation without timers, with one thread and one iteration.<br/>
     You can implement your own policy that must extend <code>org.apache.jmeter.engine.TreeCloner</code>.<br/>
     JMeter will instantiate it and use it to create the Tree used to run validation on Thread Group.<br/>
     Defaults to:
-    <source>org.apache.jmeter.gui.action.validation.TreeClonerForValidation</source>
+    <source>org.apache.jmeter.validation.ComponentTreeClonerForValidation</source>
 </property>
 <property name="testplan_validation.nb_threads_per_thread_group">
     Number of threads to use to validate a Thread Group.<br/>

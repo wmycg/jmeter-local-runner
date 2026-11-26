@@ -4,11 +4,11 @@ Useful commands (`gw` comes from https://github.com/dougborg/gdub, otherwise `./
 
 ## Build and run
 
-      # Build and start JMeter GUI
+      # Build and start the JMeter desktop on Windows (requires the .NET SDK)
       gw runGui
 
-      # Build project and copy relevant jars to rootDir/lib, and start JMeter
-      gw createDist; ./bin/jmeter
+      # Build project, copy relevant jars to rootDir/lib, and run a test
+      gw createDist && ./bin/jmeter -n -t test.jmx
 
       # Build all distributions (source, binary)
       gw :src:dist:assemble

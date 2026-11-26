@@ -18,6 +18,9 @@
 package org.apache.jmeter.junit;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.apache.jmeter.testkit.ResourceLocator;
 import org.apache.jmeter.util.JMeterUtils;
@@ -57,5 +60,15 @@ public class JMeterTestUtils {
      */
     public static String getResourceFilePath(Class<?> klass, String resource) {
         return ResourceLocator.getResource(klass, resource);
+    }
+
+    public static List<String> getResourceLanguages() {
+        List<String> languages = new ArrayList<>(List.of(
+                "en", "fr", "de", "no", "pl", "pt_BR", "es", "tr", "ja", "zh_CN", "zh_TW", "ko"));
+        String additionalLocales = JMeterUtils.getProperty("locales.add");
+        if (additionalLocales != null) {
+            languages.addAll(Arrays.asList(additionalLocales.split(",")));
+        }
+        return languages;
     }
 }

@@ -42,7 +42,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import org.apache.jmeter.gui.util.JMeterMenuBar;
+import org.apache.jmeter.junit.JMeterTestUtils;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -259,7 +259,7 @@ public class PackageTest {
      */
     public static Collection<Arguments> languagesAndPrefixes() {
         Collection<Arguments> res = new ArrayList<>();
-        String[] languages = JMeterMenuBar.getLanguages();
+        List<String> languages = JMeterTestUtils.getResourceLanguages();
         for(String prefix : prefixList){
             res.add(arguments("", prefix)); // load the default resource
             for(String language : languages){

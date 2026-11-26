@@ -22,7 +22,6 @@ import java.util.Arrays;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
 import org.apache.jmeter.testbeans.TestBean;
-import org.apache.jmeter.testbeans.gui.TypeEditor;
 import org.neo4j.driver.AccessMode;
 
 public abstract class BoltTestElementBeanInfoSupport extends BeanInfoSupport {
@@ -37,11 +36,11 @@ public abstract class BoltTestElementBeanInfoSupport extends BeanInfoSupport {
         createPropertyGroup("query", new String[] { "cypher","params","recordQueryResults"});
         createPropertyGroup("options", new String[] { "accessMode","database", "txTimeout"});
 
-        PropertyDescriptor propertyDescriptor = property("cypher", TypeEditor.TextAreaEditor);
+        PropertyDescriptor propertyDescriptor = property("cypher", PropertyKind.MULTILINE);
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(DEFAULT, "");
 
-        propertyDescriptor = property("params", TypeEditor.TextAreaEditor);
+        propertyDescriptor = property("params", PropertyKind.MULTILINE);
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(DEFAULT, "{\"paramName\":\"paramValue\"}");
 
@@ -49,13 +48,13 @@ public abstract class BoltTestElementBeanInfoSupport extends BeanInfoSupport {
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(DEFAULT, false);
 
-        propertyDescriptor = property("accessMode", TypeEditor.ComboStringEditor);
+        propertyDescriptor = property("accessMode", PropertyKind.CHOICE);
         propertyDescriptor.setValue(NOT_UNDEFINED, true);
         propertyDescriptor.setValue(NOT_EXPRESSION, true);
         propertyDescriptor.setValue(DEFAULT, AccessMode.WRITE.toString());
         propertyDescriptor.setValue(TAGS, getListAccessModes());
 
-        propertyDescriptor = property("database", TypeEditor.ComboStringEditor);
+        propertyDescriptor = property("database", PropertyKind.CHOICE);
         propertyDescriptor.setValue(DEFAULT, "neo4j");
 
         propertyDescriptor = property("txTimeout");

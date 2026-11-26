@@ -31,8 +31,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import org.apache.jmeter.gui.util.JMeterMenuBar;
 import org.apache.jmeter.junit.JMeterTestCase;
+import org.apache.jmeter.junit.JMeterTestUtils;
+import org.apache.jmeter.testbeans.BeanInfoSupport;
 import org.apache.jmeter.testbeans.TestBean;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.util.JMeterUtils;
@@ -69,7 +70,7 @@ public final class PackageTest extends JMeterTestCase {
         Introspector.flushFromCaches(testBeanClass);
         try {
             beanInfo = Introspector.getBeanInfo(testBeanClass);
-            bundle = (ResourceBundle) beanInfo.getBeanDescriptor().getValue(GenericTestBeanCustomizer.RESOURCE_BUNDLE);
+            bundle = (ResourceBundle) beanInfo.getBeanDescriptor().getValue(BeanInfoSupport.RESOURCE_BUNDLE);
         } catch (IntrospectionException e) {
             log.error("Can't get beanInfo for {}", testBeanClass, e);
             throw new Error(e.toString(), e); // Programming error. Don't continue.
@@ -136,7 +137,7 @@ public final class PackageTest extends JMeterTestCase {
 
             bundle.getString(name + ".displayName");
 
-            String group = (String) descriptor.getValue(GenericTestBeanCustomizer.GROUP);
+            String group = (String) descriptor.getValue(BeanInfoSupport.GROUP);
             if (group != null) {
                 bundle.getString(group + ".displayName");
             }
@@ -148,6 +149,7 @@ public final class PackageTest extends JMeterTestCase {
 
         @SuppressWarnings("deprecation")
         List<String> testBeanClassNames = ClassFinder.findClassesThatExtend(JMeterUtils.getSearchPaths(), new Class[] { TestBean.class });
+        List<String> languages = JMeterTestUtils.getResourceLanguages();
 
         JMeterUtils.setLocale(defaultLocale);
         String defaultLocaleId = defaultLocale.toString();
@@ -157,7 +159,7 @@ public final class PackageTest extends JMeterTestCase {
             ResourceBundle defaultBundle;
             try {
                 defaultBundle = (ResourceBundle) Introspector.getBeanInfo(testBeanClass).getBeanDescriptor().getValue(
-                        GenericTestBeanCustomizer.RESOURCE_BUNDLE);
+                        BeanInfoSupport.RESOURCE_BUNDLE);
             } catch (IntrospectionException e) {
                 throw new Error("Can't get beanInfo for " + testBeanClass, e);
             }
@@ -173,7 +175,6 @@ public final class PackageTest extends JMeterTestCase {
 
             suite.add(arguments(testBeanClass, defaultLocale, defaultBundle));
 
-            String[] languages = JMeterMenuBar.getLanguages();
             for (String lang : languages) {
                 final String[] language = lang.split("_");
                 if (language.length == 1) {

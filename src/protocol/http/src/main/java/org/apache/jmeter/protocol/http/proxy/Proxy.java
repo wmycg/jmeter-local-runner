@@ -109,6 +109,10 @@ public class Proxy extends Thread {
     /** Socket to client. */
     private Socket clientSocket = null;
 
+    private Socket acceptedSocket;
+    private boolean requestReceived;
+    private volatile boolean clientCancelled;
+
     /** Target to receive the generated sampler. */
     private ProxyControl target;
 
@@ -151,12 +155,25 @@ public class Proxy extends Thread {
     void configure(Socket clientSocket, ProxyControl target, Map<String, String> pageEncodings, Map<String, String> formEncodings) {
         this.target = target;
         this.clientSocket = clientSocket;
+        this.acceptedSocket = clientSocket;
         this.captureHttpHeaders = target.getCaptureHttpHeaders();
         this.pageEncodings = pageEncodings;
         this.formEncodings = formEncodings;
         this.port = "["+ clientSocket.getPort() + "] ";
         this.keyStore = target.getKeyStore();
         this.keyPassword = target.getKeyPassword();
+    }
+
+    synchronized void cancelPendingClient() {
+        if (!requestReceived) {
+            clientCancelled = true;
+            JOrphanUtils.closeQuietly(acceptedSocket);
+        }
+    }
+
+    private synchronized boolean beginRequest() {
+        requestReceived = !clientCancelled;
+        return requestReceived;
     }
 
     /**
@@ -233,6 +250,9 @@ public class Proxy extends Thread {
                 }
             }
 
+            if (!beginRequest()) {
+                return;
+            }
             samplerCreator = SAMPLERFACTORY.getSamplerCreator(request, pageEncodings, formEncodings);
             sampler = samplerCreator.createAndPopulateSampler(request, pageEncodings, formEncodings);
             sampler.setUseKeepAlive(false);
@@ -271,9 +291,11 @@ public class Proxy extends Thread {
                     + "HTTP(S) Test Script Recorder documentation</a>"));
             result = generateErrorResult(result, request, e); // Generate result (if nec.) and populate it
         } catch (Exception e) {
-            log.error("{} Exception when processing sample", port, e);
-            writeErrorToClient(HttpReplyHdr.formInternalError());
-            result = generateErrorResult(result, request, e); // Generate result (if nec.) and populate it
+            if (!clientCancelled) {
+                log.error("{} Exception when processing sample", port, e);
+                writeErrorToClient(HttpReplyHdr.formInternalError());
+                result = generateErrorResult(result, request, e);
+            }
         } finally {
             if(sampler != null && isDebug) {
                 log.debug("{} Will deliver sample {}", port, sampler.getName());
@@ -291,7 +313,7 @@ public class Proxy extends Thread {
                     headers.removeHeaderNamed(hdr);
                 }
             }
-            if(result != null) // deliverSampler allows sampler to be null, but result must not be null
+            if(result != null && !clientCancelled) // deliverSampler allows sampler to be null, but result must not be null
             {
                 List<TestElement> children = new ArrayList<>();
                 if(captureHttpHeaders) {

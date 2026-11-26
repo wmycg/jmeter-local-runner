@@ -35,7 +35,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.jmeter.engine.util.NoThreadClone;
-import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.samplers.Clearable;
 import org.apache.jmeter.samplers.Remoteable;
 import org.apache.jmeter.samplers.SampleEvent;
@@ -151,6 +150,8 @@ public class ResultCollector extends AbstractListenerElement implements SampleLi
     /** the summarizer to which this result collector will forward the samples */
     private volatile Summariser summariser;
 
+    private transient LiveSampleMetrics liveMetrics;
+
     /**
      * No-arg constructor.
      */
@@ -163,10 +164,15 @@ public class ResultCollector extends AbstractListenerElement implements SampleLi
      * @param summer The {@link Summariser} to use
      */
     public ResultCollector(Summariser summer) {
+        this(summer, null);
+    }
+
+    public ResultCollector(Summariser summer, LiveSampleMetrics liveMetrics) {
         setErrorLogging(false);
         setSuccessOnlyLogging(false);
         setProperty(new ObjectProperty(SAVE_CONFIG, new SampleSaveConfiguration()));
         summariser = summer;
+        this.liveMetrics = liveMetrics;
     }
 
     // Ensure that the sample save config is not shared between copied nodes
@@ -177,6 +183,7 @@ public class ResultCollector extends AbstractListenerElement implements SampleLi
         clone.setSaveConfig((SampleSaveConfiguration)clone.getSaveConfig().clone());
         // Unfortunately AbstractTestElement does not call super.clone()
         clone.summariser = this.summariser;
+        clone.liveMetrics = this.liveMetrics;
         return clone;
     }
 
@@ -396,13 +403,13 @@ public class ResultCollector extends AbstractListenerElement implements SampleLi
                 log.warn("Problem reading JTL file: {}", file, e);
             } finally {
                 if (!parsedOK) {
-                    GuiPackage.showErrorMessage(
+                    JMeterUtils.reportErrorToUser(
                                 "Error loading results file - see log file",
                                 "Result file loader");
                 }
             }
         } else {
-            GuiPackage.showErrorMessage(
+            JMeterUtils.reportErrorToUser(
                     "Error loading results file - could not open file",
                     "Result file loader");
         }
@@ -543,6 +550,9 @@ public class ResultCollector extends AbstractListenerElement implements SampleLi
     public void sampleOccurred(SampleEvent event) {
         SampleResult result = event.getResult();
 
+        if (liveMetrics != null) {
+            liveMetrics.record(result);
+        }
         if (isSampleWanted(result.isSuccessful())) {
             sendToVisualizer(result);
             if (out != null && !isResultMarked(result) && !this.isStats) {

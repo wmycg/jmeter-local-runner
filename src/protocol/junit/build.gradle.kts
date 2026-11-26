@@ -23,7 +23,6 @@ dependencies {
     api(projects.src.core)
 
     api("junit:junit")
-    implementation("com.miglayout:miglayout-swing")
 
     testImplementation(testFixtures(projects.src.core))
 }

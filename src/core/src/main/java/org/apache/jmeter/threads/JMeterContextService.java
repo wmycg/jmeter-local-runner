@@ -39,6 +39,8 @@ public final class JMeterContextService {
 
     private static final AtomicInteger TOTAL_THREADS = new AtomicInteger();
 
+    private static volatile Runnable threadCountListener;
+
     private static UnmodifiableJMeterVariables variables;
 
 
@@ -103,6 +105,22 @@ public final class JMeterContextService {
     static void decrNumberOfThreads() {
         NUMBER_OF_ACTIVE_THREADS.decrementAndGet();
         NUMBER_OF_THREADS_FINISHED.incrementAndGet();
+    }
+
+    /**
+     * Sets the application observer for active thread count changes.
+     *
+     * @param listener the observer, or {@code null} to remove it
+     */
+    public static void setThreadCountListener(Runnable listener) {
+        threadCountListener = listener;
+    }
+
+    static void notifyThreadCountChanged() {
+        Runnable listener = threadCountListener;
+        if (listener != null) {
+            listener.run();
+        }
     }
 
     /**

@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Locale;
 
-import org.apache.jmeter.protocol.jms.control.gui.JMSPublisherGui;
 import org.apache.jmeter.util.JMeterUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +45,7 @@ public class PublisherSamplerTest {
 
     @Test
     public void noopCache() {
-        Cache<Object,Object> noopCache = PublisherSampler.buildCache(JMSPublisherGui.USE_RANDOM_RSC);
+        Cache<Object,Object> noopCache = PublisherSampler.buildCache(PublisherSampler.USE_RANDOM_RSC);
         assertEquals(0, noopCache.estimatedSize());
 
         String key  = "key";

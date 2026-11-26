@@ -17,7 +17,6 @@
 
 package org.apache.jmeter.dsl
 
-import org.apache.jmeter.gui.tree.JMeterTreeNode
 import org.apache.jmeter.testelement.TestElement
 import org.apache.jmeter.testelement.TestElementSchema
 import org.apache.jmeter.testelement.property.BooleanProperty
@@ -69,7 +68,6 @@ public class DslPrinterTraverser(
         }
         when (node) {
             is TestElement -> appendElement(node)
-            is JMeterTreeNode -> appendElement(node.testElement)
         }
     }
 

@@ -43,7 +43,6 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeUtility;
 
 import org.apache.jmeter.config.ConfigTestElement;
-import org.apache.jmeter.protocol.smtp.sampler.gui.SecuritySettingsPanel;
 import org.apache.jmeter.protocol.smtp.sampler.protocol.SendMailCommand;
 import org.apache.jmeter.samplers.AbstractSampler;
 import org.apache.jmeter.samplers.Entry;
@@ -64,6 +63,14 @@ import org.slf4j.LoggerFactory;
  * these methods are also present in class SendMailCommand.
  */
 public class SmtpSampler extends AbstractSampler {
+
+    public static final String USE_SSL = "SMTPSampler.useSSL";
+    public static final String USE_STARTTLS = "SMTPSampler.useStartTLS";
+    public static final String SSL_TRUST_ALL_CERTS = "SMTPSampler.trustAllCerts";
+    public static final String ENFORCE_STARTTLS = "SMTPSampler.enforceStartTLS";
+    public static final String USE_LOCAL_TRUSTSTORE = "SMTPSampler.useLocalTrustStore";
+    public static final String TRUSTSTORE_TO_USE = "SMTPSampler.trustStoreToUse";
+    public static final String TLS_PROTOCOLS = "SMTPSampler.tlsProtocols";
 
     private static final long serialVersionUID = 1L;
 
@@ -248,18 +255,18 @@ public class SmtpSampler extends AbstractSampler {
         sendMailCmd.setConnectionTimeOut(getPropertyAsString(SmtpSampler.SERVER_CONNECTION_TIMEOUT));
         sendMailCmd.setTimeOut(getPropertyAsString(SmtpSampler.SERVER_TIMEOUT));
 
-        sendMailCmd.setUseSSL(getPropertyAsBoolean(SecuritySettingsPanel.USE_SSL));
-        sendMailCmd.setUseStartTLS(getPropertyAsBoolean(SecuritySettingsPanel.USE_STARTTLS));
-        sendMailCmd.setTrustAllCerts(getPropertyAsBoolean(SecuritySettingsPanel.SSL_TRUST_ALL_CERTS));
-        sendMailCmd.setEnforceStartTLS(getPropertyAsBoolean(SecuritySettingsPanel.ENFORCE_STARTTLS));
-        sendMailCmd.setTlsProtocolsToUse(getPropertyAsString(SecuritySettingsPanel.TLS_PROTOCOLS));
+        sendMailCmd.setUseSSL(getPropertyAsBoolean(USE_SSL));
+        sendMailCmd.setUseStartTLS(getPropertyAsBoolean(USE_STARTTLS));
+        sendMailCmd.setTrustAllCerts(getPropertyAsBoolean(SSL_TRUST_ALL_CERTS));
+        sendMailCmd.setEnforceStartTLS(getPropertyAsBoolean(ENFORCE_STARTTLS));
+        sendMailCmd.setTlsProtocolsToUse(getPropertyAsString(TLS_PROTOCOLS));
 
         sendMailCmd.setUseAuthentication(getPropertyAsBoolean(USE_AUTH));
         sendMailCmd.setUsername(getPropertyAsString(USERNAME));
         sendMailCmd.setPassword(getPropertyAsString(PASSWORD));
 
-        sendMailCmd.setUseLocalTrustStore(getPropertyAsBoolean(SecuritySettingsPanel.USE_LOCAL_TRUSTSTORE));
-        sendMailCmd.setTrustStoreToUse(getPropertyAsString(SecuritySettingsPanel.TRUSTSTORE_TO_USE));
+        sendMailCmd.setUseLocalTrustStore(getPropertyAsBoolean(USE_LOCAL_TRUSTSTORE));
+        sendMailCmd.setTrustStoreToUse(getPropertyAsString(TRUSTSTORE_TO_USE));
 
         sendMailCmd.setEmlMessage(getPropertyAsString(EML_MESSAGE_TO_SEND));
         sendMailCmd.setUseEmlMessage(getPropertyAsBoolean(USE_EML));

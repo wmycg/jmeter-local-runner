@@ -17,8 +17,6 @@
 
 package org.apache.jmeter.util;
 
-import java.awt.Component;
-import java.awt.HeadlessException;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -50,19 +48,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
-import javax.swing.ImageIcon;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextArea;
-import javax.swing.SwingUtilities;
-
-import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.save.JMeterStaxDriver;
 import org.apache.jmeter.threads.JMeterContextService;
-import org.apache.jorphan.gui.JFactory;
-import org.apache.jorphan.gui.JMeterUIDefaults;
 import org.apache.jorphan.reflect.ClassFinder;
 import org.apache.jorphan.reflect.ServiceLoadExceptionHandler;
 import org.apache.jorphan.test.UnitTestManager;
@@ -92,6 +79,16 @@ import com.thoughtworks.xstream.security.NoTypePermission;
  */
 public class JMeterUtils implements UnitTestManager {
     private static final Logger log = LoggerFactory.getLogger(JMeterUtils.class);
+    private static volatile UserMessageHandler userMessageHandler;
+
+    @FunctionalInterface
+    public interface UserMessageHandler {
+        void show(String message, String title, boolean error);
+    }
+
+    public static void setUserMessageHandler(UserMessageHandler handler) {
+        userMessageHandler = handler;
+    }
 
     private static final String JMETER_VARS_PREFIX = "__jm__";
     public static final String THREAD_GROUP_DISTRIBUTED_PREFIX_PROPERTY_NAME = "__jm.D_TG";
@@ -707,50 +704,6 @@ public class JMeterUtils implements UnitTestManager {
         return appProperties;
     }
 
-    /**
-     * This looks for the requested image in the classpath under
-     * org.apache.jmeter.images.&lt;name&gt;
-     *
-     * @param name
-     *            Description of Parameter
-     * @return The Image value
-     */
-    public static ImageIcon getImage(String name) {
-        try {
-            URL url = JMeterUtils.class.getClassLoader().getResource(
-                    "org/apache/jmeter/images/" + name.trim());
-            if(url != null) {
-                return new ImageIcon(url); // $NON-NLS-1$
-            } else {
-                log.warn("no icon for {}", name);
-                return null;
-            }
-        } catch (NoClassDefFoundError | InternalError e) {// Can be returned by headless hosts
-            log.info("no icon for {} {}", name, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * This looks for the requested image in the classpath under
-     * org.apache.jmeter.images.<em>&lt;name&gt;</em>, and also sets the description
-     * of the image, which is useful if the icon is going to be placed
-     * on the clipboard.
-     *
-     * @param name
-     *            the name of the image
-     * @param description
-     *            the description of the image
-     * @return The Image value
-     */
-    public static ImageIcon getImage(String name, String description) {
-        ImageIcon icon = getImage(name);
-        if(icon != null) {
-            icon.setDescription(description);
-        }
-        return icon;
-    }
-
     public static String getResourceFileAsText(String name) {
         try {
             String lineEnd = System.getProperty("line.separator"); // $NON-NLS-1$
@@ -986,22 +939,12 @@ public class JMeterUtils implements UnitTestManager {
         } else {
             log.error(errorMsg);
         }
-        GuiPackage instance = GuiPackage.getInstance();
-        if (instance == null) {
+        UserMessageHandler handler = userMessageHandler;
+        if (handler == null) {
             System.out.println(errorMsg); // NOSONAR intentional
-            return; // Done
+        } else {
+            handler.show(errorMsg, titleMsg, true);
         }
-        String errorMessage = errorMsg;
-        SwingUtilities.invokeLater(() -> {
-            try {
-                JOptionPane.showMessageDialog(instance.getMainFrame(),
-                        formatMessage(errorMessage),
-                        titleMsg,
-                        JOptionPane.ERROR_MESSAGE);
-            } catch (HeadlessException e) {
-                log.warn("reportErrorToUser(\"{}\") caused", errorMessage, e);
-            }
-        });
     }
 
     /**
@@ -1011,59 +954,13 @@ public class JMeterUtils implements UnitTestManager {
      * @param titleMsg - title string
      */
     public static void reportInfoToUser(String msg, String titleMsg) {
-        GuiPackage instance = GuiPackage.getInstance();
-        if (instance == null) {
+        UserMessageHandler handler = userMessageHandler;
+        if (handler == null) {
             log.info(msg);
             System.out.println(msg); // NOSONAR intentional
-            return; // Done
+        } else {
+            handler.show(msg, titleMsg, false);
         }
-        SwingUtilities.invokeLater(() -> {
-            try {
-                JOptionPane.showMessageDialog(instance.getMainFrame(),
-                        formatMessage(msg),
-                        titleMsg,
-                        JOptionPane.INFORMATION_MESSAGE);
-            } catch (HeadlessException e) {
-                log.warn("reportInfoToUser(\"{}\") caused", msg, e);
-            }
-        });
-    }
-
-    private static JScrollPane formatMessage(String errorMsg) {
-        JTextArea ta = new JTextArea(10, 50);
-        ta.setText(errorMsg);
-        ta.setWrapStyleWord(true);
-        ta.setLineWrap(true);
-        ta.setCaretPosition(0);
-        ta.setEditable(false);
-        return new JScrollPane(ta);
-    }
-
-    /**
-     * Creates {@link JLabel} that is associated with a given {@link Component} instance.
-     * @param component component for the label
-     * @param resourceId resource ID to be used for retrieving label text
-     * @return JLabel instance
-     */
-    public static JLabel labelFor(Component component, String resourceId) {
-        JLabel label = new JLabel(getResString(resourceId));
-        label.setName(resourceId);
-        label.setLabelFor(component);
-        return label;
-    }
-
-    /**
-     * Creates {@link JLabel} that is associated with a given {@link Component} instance.
-     * @param component component for the label
-     * @param labelValue label text
-     * @param name JLabel name
-     * @return JLabel instance
-     */
-    public static JLabel labelFor(Component component, String labelValue, String name) {
-        JLabel label = new JLabel(labelValue);
-        label.setName(name);
-        label.setLabelFor(component);
-        return label;
     }
 
     /**
@@ -1263,41 +1160,6 @@ public class JMeterUtils implements UnitTestManager {
     }
 
     /**
-     * Run the runnable in AWT Thread if current thread is not AWT thread
-     * otherwise runs call {@link SwingUtilities#invokeAndWait(Runnable)}
-     * @param runnable {@link Runnable}
-     */
-    public static void runSafe(Runnable runnable) {
-        runSafe(true, runnable);
-    }
-
-    /**
-     * Run the runnable in AWT Thread if current thread is not AWT thread
-     * otherwise runs call {@link SwingUtilities#invokeAndWait(Runnable)}
-     * @param synchronous flag, whether we will wait for the AWT Thread to finish its job.
-     * @param runnable {@link Runnable}
-     */
-    public static void runSafe(boolean synchronous, Runnable runnable) {
-        if(SwingUtilities.isEventDispatchThread()) {
-            runnable.run();//NOSONAR
-        } else {
-            if (synchronous) {
-                try {
-                    SwingUtilities.invokeAndWait(runnable);
-                } catch (InterruptedException e) {
-                    log.warn("Interrupted in thread {}",
-                            Thread.currentThread().getName(), e);
-                    Thread.currentThread().interrupt();
-                } catch (InvocationTargetException e) {
-                    throw new Error(e);
-                }
-            } else {
-                SwingUtilities.invokeLater(runnable);
-            }
-        }
-    }
-
-    /**
      * Help GC by triggering GC and finalization
      */
     public static void helpGC() {
@@ -1322,33 +1184,6 @@ public class JMeterUtils implements UnitTestManager {
     }
 
     /**
-     * Provide info, whether we run in HiDPI mode
-     * @return {@code true} if we run in HiDPI mode, {@code false} otherwise
-     */
-    @API(since = "5.3", status = API.Status.DEPRECATED)
-    public static boolean getHiDPIMode() {
-        return JMeterUtils.getPropDefault("jmeter.hidpi.mode", false);  // $NON-NLS-1$
-    }
-
-    /**
-     * Provide info about the HiDPI scale factor
-     * @return the factor by which we should scale elements for HiDPI mode
-     */
-    @API(since = "5.3", status = API.Status.DEPRECATED)
-    public static double getHiDPIScaleFactor() {
-        return Double.parseDouble(JMeterUtils.getPropDefault("jmeter.hidpi.scale.factor", "1.0"));  // $NON-NLS-1$  $NON-NLS-2$
-    }
-
-    /**
-     * Apply HiDPI mode management to {@link JTable}
-     * @param table the {@link JTable} which should be adapted for HiDPI mode
-     */
-    @API(since = "5.3", status = API.Status.DEPRECATED)
-    public static void applyHiDPI(JTable table) {
-        JFactory.singleLineRowHeight(table);
-    }
-
-    /**
      * Return delimiterValue handling the TAB case
      * @param delimiterValue Delimited value
      * @return String delimited modified to handle correctly tab
@@ -1363,35 +1198,6 @@ public class JMeterUtils implements UnitTestManager {
             throw new JMeterError("Delimiter '"+delimiterValue+"' must be of length 1.");
         }
         return delimiterValue;
-    }
-
-    /**
-     * Apply HiDPI scale factor on font if HiDPI mode is enabled
-     */
-    @API(since = "5.3", status = API.Status.DEPRECATED)
-    public static void applyHiDPIOnFonts() {
-        if (!getHiDPIMode()) {
-            return;
-        }
-        applyScaleOnFonts((float) getHiDPIScaleFactor());
-    }
-
-    /**
-     * Apply HiDPI scale factor on fonts
-     * @param scale float scale to apply
-     */
-    @API(since = "5.3", status = API.Status.DEPRECATED)
-    public static void applyScaleOnFonts(final float scale) {
-        JMeterUIDefaults defaults = JMeterUIDefaults.INSTANCE;
-        defaults.setScale(defaults.getScale() * scale);
-    }
-
-    /**
-     * Refresh UI after LAF change or resizing
-     */
-    public static void refreshUI() {
-        GuiPackage.getInstance().updateUIForHiddenComponents();
-        JFactory.refreshUI();
     }
 
     /**

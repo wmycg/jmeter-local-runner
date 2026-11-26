@@ -17,10 +17,11 @@
 
 package org.apache.jmeter.protocol.http.sampler
 
+import org.apache.jmeter.config.Arguments
 import org.apache.jmeter.dsl.DslPrinterTraverser
 import org.apache.jmeter.junit.JMeterTestCase
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui
 import org.apache.jmeter.testelement.TestElement
+import org.apache.jmeter.testelement.TestElementSchema
 import org.apache.jmeter.testelement.TestElementTraverser
 import org.apache.jmeter.testelement.property.JMeterProperty
 import org.apache.jmeter.treebuilder.dsl.testTree
@@ -86,10 +87,23 @@ class HttpSamplerPrintDslTest : JMeterTestCase() {
         }
     }
 
+    private fun createHttpSampler() = HTTPSamplerProxy().apply {
+        arguments = Arguments().apply {
+            name = "User Defined Variables"
+            this[TestElementSchema.guiClass] = "org.apache.jmeter.protocol.http.gui.HTTPArgumentsPanel"
+        }
+        name = "HTTP Request"
+        this[TestElementSchema.testClass] = HTTPSamplerProxy::class.java.name
+        this[TestElementSchema.guiClass] = "org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui"
+        method = "GET"
+        followRedirects = true
+        useKeepAlive = true
+        postBodyRaw = false
+    }
+
     @Test
-    fun `http sampler created with UI`() {
-        val ui = HttpTestSampleGui()
-        val element = ui.createTestElement()
+    fun `http sampler DSL output`() {
+        val element = createHttpSampler()
         val tree = testTree {
             +element
         }
@@ -104,7 +118,6 @@ class HttpSamplerPrintDslTest : JMeterTestCase() {
                         props {
                             it[name] = "User Defined Variables"
                             it[guiClass] = "org.apache.jmeter.protocol.http.gui.HTTPArgumentsPanel"
-                            it[testClass] = "org.apache.jmeter.config.Arguments"
                         }
                     }
                     it[name] = "HTTP Request"
@@ -118,15 +131,13 @@ class HttpSamplerPrintDslTest : JMeterTestCase() {
 
             """.trimIndent().replace("\r\n", "\n"),
             DslPrinterTraverser().also { tree.traverse(it) }.toString().replace("\r\n", "\n"),
-            "HTTP request created with HttpTestSampleGui.createTestElement() should have expected output shape. " +
-                "DslPrinterTraverser does not print the values which are automatically assigned in constructor, " +
-                "so the expected output does not have it[testClass] = HTTPSamplerProxy, and empty list in arguments"
+            "HTTP request should have expected DSL output shape and omit the default empty arguments list"
         )
     }
 
     @Test
     fun `http sampler created with DSL`() {
-        val createdWithUi = HttpTestSampleGui().createTestElement()
+        val createdWithApi = createHttpSampler()
         val createdWithDsl = testTree {
             org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy::class {
                 props {
@@ -134,7 +145,6 @@ class HttpSamplerPrintDslTest : JMeterTestCase() {
                         props {
                             it[name] = "User Defined Variables"
                             it[guiClass] = "org.apache.jmeter.protocol.http.gui.HTTPArgumentsPanel"
-                            it[testClass] = "org.apache.jmeter.config.Arguments"
                         }
                     }
                     it[name] = "HTTP Request"
@@ -149,14 +159,13 @@ class HttpSamplerPrintDslTest : JMeterTestCase() {
 
         // We compare elements manually, and call assertEquals(toString, toString) so
         // the test output looks better (diff in IDE) in case of the failure
-        // If we use just assertEquals(createdWithUi, createdWithDsl), then there will be no "diff in IDE"
-        if (createdWithUi != createdWithDsl) {
-            val abc = createdWithDsl.equals(createdWithDsl)
+        // If we use just assertEquals(createdWithApi, createdWithDsl), then there will be no "diff in IDE"
+        if (createdWithApi != createdWithDsl) {
             assertEquals(
-                DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(createdWithUi).toString(),
+                DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(createdWithApi).toString(),
                 DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(createdWithDsl).toString()
             ) {
-                "Elements created with UI and DSL should match since DSL was generated based on the UI-generated element"
+                "Elements created with the API and DSL should match"
             }
         }
     }

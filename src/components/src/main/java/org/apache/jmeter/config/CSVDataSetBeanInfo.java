@@ -20,8 +20,6 @@ package org.apache.jmeter.config;
 import java.beans.PropertyDescriptor;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
-import org.apache.jmeter.testbeans.gui.FileEditor;
-import org.apache.jmeter.testbeans.gui.TypeEditor;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.apache.jorphan.util.StringUtilities;
@@ -59,13 +57,12 @@ public class CSVDataSetBeanInfo extends BeanInfoSupport {
                         IGNORE_FIRST_LINE, DELIMITER, QUOTED_DATA,
                         RECYCLE, STOPTHREAD, SHAREMODE });
 
-        PropertyDescriptor p = property(FILENAME);
+        PropertyDescriptor p = property(FILENAME, PropertyKind.FILE);
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, "");        //$NON-NLS-1$
         p.setValue(NOT_EXPRESSION, true);
-        p.setPropertyEditorClass(FileEditor.class);
 
-        p = property(FILE_ENCODING, TypeEditor.ComboStringEditor);
+        p = property(FILE_ENCODING, PropertyKind.CHOICE);
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, "");        //$NON-NLS-1$
         p.setValue(TAGS, getListFileEncoding());
@@ -96,7 +93,7 @@ public class CSVDataSetBeanInfo extends BeanInfoSupport {
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, false);
 
-        p = property(SHAREMODE, TypeEditor.ComboStringEditor);
+        p = property(SHAREMODE, PropertyKind.CHOICE);
         p.setValue(RESOURCE_BUNDLE, getBeanDescriptor().getValue(RESOURCE_BUNDLE));
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, SHARE_TAGS[SHARE_ALL]);

@@ -41,9 +41,9 @@ import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.message.AbstractHttpMessage;
 import org.apache.http.message.BasicHeader;
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.sampler.HTTPSampleResult;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase;
+import org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
@@ -303,7 +303,7 @@ public class TestCacheManagerThreadIteration {
     public void testJmeterVariableCacheWhenThreadIterationIsANewUser() {
         jmvars.putObject(SAME_USER, true);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         cacheManager.setControlledByThread(true);
         sampler.setCacheManager(cacheManager);
         sampler.setThreadContext(jmctx);
@@ -315,7 +315,7 @@ public class TestCacheManagerThreadIteration {
     public void testJmeterVariableWhenThreadIterationIsSameUser() {
         jmvars.putObject(SAME_USER, false);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         cacheManager.setControlledByThread(true);
         sampler.setCacheManager(cacheManager);
         sampler.setThreadContext(jmctx);

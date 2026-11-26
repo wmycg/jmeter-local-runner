@@ -22,12 +22,10 @@ import java.io.IOException;
 import org.apache.jmeter.engine.event.LoopIterationEvent;
 import org.apache.jmeter.engine.event.LoopIterationListener;
 import org.apache.jmeter.engine.util.NoConfigMerge;
-import org.apache.jmeter.gui.GUIMenuSortOrder;
-import org.apache.jmeter.gui.TestElementMetadata;
 import org.apache.jmeter.save.CSVSaveService;
 import org.apache.jmeter.services.FileServer;
 import org.apache.jmeter.testbeans.TestBean;
-import org.apache.jmeter.testbeans.gui.GenericTestBeanCustomizer;
+import org.apache.jmeter.testbeans.TestBeanHelper;
 import org.apache.jmeter.testelement.property.JMeterProperty;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterVariables;
@@ -65,8 +63,6 @@ import org.slf4j.LoggerFactory;
  * threads with the same suffix.
  *
  */
-@GUIMenuSortOrder(1)
-@TestElementMetadata(labelResource = "displayName")
 public class CSVDataSet extends ConfigTestElement
     implements TestBean, LoopIterationListener, NoConfigMerge {
 
@@ -139,7 +135,7 @@ public class CSVDataSet extends ConfigTestElement
         String propName = property.getName();
         if ("shareMode".equals(propName)) {
             JMeterProperty shareMode =
-                    GenericTestBeanCustomizer.normalizeEnumProperty(getClass(), ShareMode.class, property);
+                    TestBeanHelper.normalizeEnumProperty(getClass(), ShareMode.class, property);
             if (shareMode != null) {
                 super.setProperty(shareMode);
                 return;
@@ -321,7 +317,7 @@ public class CSVDataSet extends ConfigTestElement
         if (shareMode == null) {
             return null;
         }
-        return GenericTestBeanCustomizer.normalizeEnumStringValue(shareMode, getClass(), ShareMode.class);
+        return TestBeanHelper.normalizeEnumStringValue(shareMode, getClass(), ShareMode.class);
     }
 
     public void setShareMode(String value) {

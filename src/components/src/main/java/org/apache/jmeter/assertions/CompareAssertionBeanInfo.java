@@ -21,7 +21,6 @@ import java.beans.PropertyDescriptor;
 import java.util.ArrayList;
 
 import org.apache.jmeter.testbeans.BeanInfoSupport;
-import org.apache.jmeter.testbeans.gui.TableEditor;
 import org.apache.jmeter.util.JMeterUtils;
 
 public class CompareAssertionBeanInfo extends BeanInfoSupport {
@@ -38,13 +37,12 @@ public class CompareAssertionBeanInfo extends BeanInfoSupport {
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, -1L);
         p.setValue(NOT_EXPRESSION, false);
-        p = property("stringsToSkip"); //$NON-NLS-1$
-        p.setPropertyEditorClass(TableEditor.class);
-        p.setValue(TableEditor.CLASSNAME,SubstitutionElement.class.getName());
-        p.setValue(TableEditor.HEADERS,new String[]{
+        p = property("stringsToSkip", PropertyKind.TABLE); //$NON-NLS-1$
+        p.setValue(TABLE_ROW_CLASS, SubstitutionElement.class.getName());
+        p.setValue(TABLE_HEADERS, new String[]{
                 JMeterUtils.getResString("comparison_regex_string"), //$NON-NLS-1$
                 JMeterUtils.getResString("comparison_regex_substitution")}); //$NON-NLS-1$
-        p.setValue(TableEditor.OBJECT_PROPERTIES, // These are the names of the get/set methods
+        p.setValue(TABLE_ROW_PROPERTIES,
                 new String[]{SubstitutionElement.REGEX, SubstitutionElement.SUBSTITUTE});
         p.setValue(NOT_UNDEFINED,true);
         p.setValue(DEFAULT, new ArrayList<>());

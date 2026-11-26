@@ -19,65 +19,40 @@ package org.apache.jmeter.protocol.http.proxy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.util.List;
 
 import org.apache.http.HttpHost;
+import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.impl.conn.DefaultProxyRoutePlanner;
-import org.apache.jmeter.exceptions.IllegalUserActionException;
-import org.apache.jmeter.gui.tree.JMeterTreeModel;
-import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.save.SaveService;
-import org.apache.jmeter.testelement.TestPlan;
-import org.apache.jmeter.threads.ThreadGroup;
 import org.apache.jmeter.util.JMeterUtils;
-import org.apache.jorphan.collections.ListedHashTree;
 
 public class NonGuiProxySample {
-    public static void main(String[] args) throws IllegalUserActionException,
-            IOException {
+    public static void main(String[] args) throws IOException, InterruptedException {
         JMeterUtils.setJMeterHome("./"); // Or wherever you put it.
         JMeterUtils.loadJMeterProperties(JMeterUtils.getJMeterBinDir()
                 + "/jmeter.properties");
         JMeterUtils.initLocale();
 
-        TestPlan testPlan = new TestPlan();
-        ThreadGroup threadGroup = new ThreadGroup();
-        ListedHashTree testPlanTree = new ListedHashTree();
-        testPlanTree.add(testPlan);
-        testPlanTree.add(threadGroup, testPlan);
-
-        @SuppressWarnings("deprecation") // deliberate use of deprecated ctor
-        JMeterTreeModel treeModel = new JMeterTreeModel(new Object());
-
-        JMeterTreeNode root = (JMeterTreeNode) treeModel.getRoot();
-        treeModel.addSubTree(testPlanTree, root);
-
         ProxyControl proxy = new ProxyControl();
-        proxy.setNonGuiTreeModel(treeModel);
-        proxy.setTarget(treeModel.getNodeOf(threadGroup));
-        proxy.setPort(8282);
-
-        treeModel.addComponent(proxy, (JMeterTreeNode) root.getChildAt(1));
-
-        proxy.startProxy();
-        HttpHost proxyHost = new HttpHost("localhost", 8282);
-        DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(
-                proxyHost);
-        CloseableHttpClient httpclient = HttpClients.custom()
-                .setRoutePlanner(routePlanner).build();
-
-        try {
-            httpclient.execute(new HttpGet("http://example.invalid"));
-        } catch (Exception e) {
-            //
+        RecordedSamples samples = new RecordedSamples(proxy, List.of());
+        InetAddress address = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
+        int port = proxy.startRecording(0, address, samples);
+        HttpHost proxyHost = new HttpHost(address, port);
+        DefaultProxyRoutePlanner routePlanner = new DefaultProxyRoutePlanner(proxyHost);
+        try (CloseableHttpClient client = HttpClients.custom().setRoutePlanner(routePlanner).build();
+                CloseableHttpResponse response = client.execute(new HttpGet("http://example.invalid"))) {
+            System.out.println(response.getStatusLine());
+        } finally {
+            proxy.finishRecording();
         }
-        proxy.stopProxy();
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            SaveService.saveTree(treeModel.getTestPlan(), out);
-            out.close();
+            SaveService.saveTree(samples.getTree(), out);
             System.out.println(out);
         }
 

@@ -24,7 +24,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.apache.jmeter.protocol.jms.control.gui.JMSPublisherGui;
+import org.apache.jmeter.protocol.jms.sampler.PublisherSampler;
 
 import com.github.benmanes.caffeine.cache.Cache;
 
@@ -38,7 +38,7 @@ class BinaryMessageRenderer implements MessageRenderer<byte[]> {
 
     @Override
     public byte[] getValueFromText(String text) {
-        throw new UnsupportedOperationException(format("Type of input not handled: %s", JMSPublisherGui.USE_TEXT_RSC));
+        throw new UnsupportedOperationException(format("Type of input not handled: %s", PublisherSampler.USE_TEXT_RSC));
     }
 
     @Override

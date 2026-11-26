@@ -22,9 +22,6 @@ rem
 rem   Do not set the variables in this script. Instead put them into a script
 rem   setenv.bat in JMETER_HOME/bin to keep your customizations separate.
 rem
-rem   DDRAW       - (Optional) JVM options to influence usage of direct draw,
-rem                 e.g. '-Dsun.java2d.ddscale=true'
-rem
 rem   JMETER_BIN  - JMeter bin directory (must end in \)
 rem
 rem   JMETER_COMPLETE_ARGS - if set indicates that JVM_ARGS is to be used exclusively instead
@@ -32,7 +29,9 @@ rem                 of adding other options like HEAP or GC_ALGO
 rem
 rem   JMETER_HOME - installation directory. Will be guessed from location of jmeter.bat
 rem
-rem   JM_LAUNCH   - java.exe (default) or javaw.exe
+rem   JAVA_HOME   - overrides the bundled Java runtime or Java on PATH
+rem
+rem   JM_LAUNCH   - java.exe (default), javaw.exe, or an explicit executable
 rem
 rem   JM_START    - set this to 'start ""' to launch JMeter in a separate window
 rem                 this is used by the jmeterw.cmd script.
@@ -50,26 +49,33 @@ rem   =====================================================
 
 setlocal
 
-rem Guess JMETER_HOME if not defined
-set "CURRENT_DIR=%cd%"
-if not "%JMETER_HOME%" == "" goto gotHome
-set "JMETER_HOME=%CURRENT_DIR%"
-if exist "%JMETER_HOME%\bin\jmeter.bat" goto okHome
-cd ..
-set "JMETER_HOME=%cd%"
-cd "%CURRENT_DIR%"
-if exist "%JMETER_HOME%\bin\jmeter.bat" goto okHome
-set "JMETER_HOME=%~dp0\.."
-:gotHome
+rem Use the installation containing this launcher, even from another JMeter checkout.
+if not defined JMETER_HOME for %%I in ("%~dp0..") do set "JMETER_HOME=%%~fI"
 
 if exist "%JMETER_HOME%\bin\jmeter.bat" goto okHome
-echo The JMETER_HOME environment variable is not defined correctly
-echo This environment variable is needed to run this program
-goto end
+>&2 echo The JMETER_HOME environment variable is not defined correctly
+exit /b 1
 :okHome
 
 rem Get standard environment variables
 if exist "%JMETER_HOME%\bin\setenv.bat" call "%JMETER_HOME%\bin\setenv.bat"
+
+rem Launch the installed Windows desktop directly when no arguments are supplied.
+if not "%~1" == "" goto javaLaunch
+set "DESKTOP=%JMETER_HOME%\bin\local-runner\JMeter.LocalRunner.exe"
+if not exist "%DESKTOP%" (
+    >&2 echo The JMeter desktop is missing. Use the Windows x64 distribution or build :src:dist:publishWindowsDesktop.
+    exit /b 1
+)
+start "Apache JMeter" "%DESKTOP%"
+exit /b %ERRORLEVEL%
+
+:javaLaunch
+
+call "%JMETER_HOME%\bin\find-java.bat"
+if not defined JM_LAUNCH set "JM_LAUNCH=java.exe"
+if /i "%JM_LAUNCH%" == "java.exe" set "JM_LAUNCH=%JMETER_JAVA%"
+if /i "%JM_LAUNCH%" == "javaw.exe" set "JM_LAUNCH=%JMETER_JAVAW%"
 
 if not defined JMETER_LANGUAGE (
     rem Set language
@@ -78,7 +84,7 @@ if not defined JMETER_LANGUAGE (
 )
 
 rem Minimal version to run JMeter
-set MINIMAL_VERSION=17.0.0
+set MINIMAL_VERSION=17
 
 
 rem Optimized GC logging for Java 17 with structured output and performance analysis
@@ -90,52 +96,31 @@ rem set VERBOSE_GC=-Xlog:gc:gc_jmeter_%%p.log:time
 
 
 rem Module access for modern Java versions (required for JMeter components)
-set JAVA_OPTS=--add-opens java.desktop/sun.awt=ALL-UNNAMED --add-opens java.desktop/sun.swing=ALL-UNNAMED --add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED --add-opens java.desktop/java.awt=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.desktop/sun.awt.shell=ALL-UNNAMED
+set JAVA_OPTS=--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED
 
-for /f "tokens=3" %%g in ('java -version 2^>^&1 ^| findstr /i "version"') do (
-    rem @echo Debug Output: %%g
-    set JAVAVER=%%g
+set "JAVAVER="
+for /f "tokens=1,2" %%g in ('call "%JMETER_JAVA%" --version') do (
+    if "%%g" == "openjdk" set "JAVAVER=%%h"
+    if "%%g" == "java" set "JAVAVER=%%h"
 )
 if not defined JAVAVER (
-    @echo Not able to find Java executable or version. Please check your Java installation.
-    set ERRORLEVEL=2
-    goto pause
+    >&2 echo Unable to determine the Java version. JMeter requires Java %MINIMAL_VERSION% or later.
+    exit /b 2
 )
 
 rem Extract major version number from Java version string
-for /f "delims=. tokens=1" %%v in ("%JAVAVER:~1,-1%") do (
+for /f "delims=.-+ tokens=1" %%v in ("%JAVAVER%") do (
     set current_major=%%v
 )
 
-rem Extract minimal major version
-for /f "delims=. tokens=1" %%v in ("%MINIMAL_VERSION%") do (
-    set minimal_major=%%v
+if %current_major% LSS %MINIMAL_VERSION% (
+    >&2 echo Java %JAVAVER% is too old. JMeter requires Java %MINIMAL_VERSION% or later.
+    exit /b 3
 )
 
-if not defined current_major (
-    @echo Not able to find Java executable or version. Please check your Java installation.
-    set ERRORLEVEL=2
-    goto pause
-)
-
-if %current_major% LSS %minimal_major% (
-    @echo Error: Java version -- %JAVAVER% -- is too low to run JMeter. Needs Java %MINIMAL_VERSION% or higher.
-    set ERRORLEVEL=3
-    goto pause
-)
-
-if not defined JM_LAUNCH (
-    set JM_LAUNCH=java.exe
-)
-
-if exist jmeter.bat goto winNT1
 if not defined JMETER_BIN (
-    set JMETER_BIN=%~dp0
+    set "JMETER_BIN=%JMETER_HOME%\bin\"
 )
-
-:winNT1
-rem On NT/2K grab all arguments at once
-set JMETER_CMD_LINE_ARGS=%*
 
 rem The following link describes the -XX options:
 rem http://docs.oracle.com/javase/8/docs/technotes/tools/unix/java.html
@@ -160,24 +145,9 @@ rem Docker support for Java 17+
 rem Modern container memory detection is automatic in Java 17+
 rem set RUN_IN_DOCKER=-XX:+UseContainerSupport
 
-rem Additional settings that might help improve GUI performance on some platforms
-rem See: http://www.oracle.com/technetwork/java/perf-graphics-135933.html
-
-if not defined DDRAW (
-    set DDRAW=
-    rem  Setting this flag to true turns off DirectDraw usage, which sometimes helps to get rid of a lot of rendering problems on Win32.
-    rem set DDRAW=%DDRAW% -Dsun.java2d.noddraw=true
-
-    rem  Setting this flag to false turns off DirectDraw offscreen surfaces acceleration by forcing all createVolatileImage calls to become createImage calls, and disables hidden acceleration performed on surfaces created with createImage .
-    rem set DDRAW=%DDRAW% -Dsun.java2d.ddoffscreen=false
-
-    rem Setting this flag to true enables hardware-accelerated scaling.
-    rem set DDRAW=%DDRAW% -Dsun.java2d.ddscale=true
-)
-
 rem Collect the settings defined above
 if not defined JMETER_COMPLETE_ARGS (
-    set ARGS=%JAVA_OPTS% %DUMP% %HEAP% %VERBOSE_GC% %GC_ALGO% %DDRAW% %SYSTEM_PROPS% %JMETER_LANGUAGE% %RUN_IN_DOCKER%
+    set ARGS=%JAVA_OPTS% %DUMP% %HEAP% %VERBOSE_GC% %GC_ALGO% %SYSTEM_PROPS% %JMETER_LANGUAGE% %RUN_IN_DOCKER%
 ) else (
     set ARGS=
 )
@@ -186,17 +156,5 @@ if "%JM_START%" == "start" (
     set JM_START=start "Apache_JMeter"
 )
 
-%JM_START% "%JM_LAUNCH%" %ARGS% %JVM_ARGS% -jar "%JMETER_BIN%ApacheJMeter.jar" %JMETER_CMD_LINE_ARGS%
-
-rem If the errorlevel is not zero, then display it and pause
-
-if NOT errorlevel 0 goto pause
-if errorlevel 1 goto pause
-
-goto end
-
-:pause
-echo errorlevel=%ERRORLEVEL%
-pause
-
-:end
+%JM_START% "%JM_LAUNCH%" %ARGS% %JVM_ARGS% -jar "%JMETER_BIN%ApacheJMeter.jar" %*
+exit /b %ERRORLEVEL%

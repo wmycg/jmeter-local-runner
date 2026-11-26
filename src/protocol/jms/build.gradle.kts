@@ -26,7 +26,6 @@ dependencies {
         because("MessageRenderer#getValueFromFile(..., caffeine.cache.Cache)")
     }
     api("jakarta.jms:jakarta.jms-api")
-    implementation("com.miglayout:miglayout-swing")
 
     testImplementation(testFixtures(projects.src.core))
 }

@@ -32,8 +32,6 @@ import javax.mail.Transport;
 import javax.mail.internet.AddressException;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
 
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.testelement.AbstractTestElement;
@@ -111,9 +109,6 @@ public class MailerModel extends AbstractTestElement implements Serializable {
 
     private static final String MAIL_SMTP_CHECK_SERVER_IDENTITY = "mail.smtp.ssl.checkserveridentity"; //$NON-NLS-1$
 
-    /** The listener for changes. */
-    private transient ChangeListener changeListener;
-
     /**
      * Constructs a MailerModel.
      */
@@ -122,24 +117,6 @@ public class MailerModel extends AbstractTestElement implements Serializable {
 
         setProperty(SUCCESS_LIMIT_KEY, JMeterUtils.getPropDefault("mailer.successlimit", DEFAULT_LIMIT)); //$NON-NLS-1$
         setProperty(FAILURE_LIMIT_KEY, JMeterUtils.getPropDefault("mailer.failurelimit", DEFAULT_LIMIT)); //$NON-NLS-1$
-    }
-
-    public void addChangeListener(ChangeListener list) {
-        changeListener = list;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Object clone() {
-        MailerModel m = (MailerModel) super.clone();
-        m.changeListener = changeListener;
-        return m;
-    }
-
-    public void notifyChangeListeners() {
-        if (changeListener != null) {
-            changeListener.stateChanged(new ChangeEvent(this));
-        }
     }
 
     /**
@@ -244,7 +221,6 @@ public class MailerModel extends AbstractTestElement implements Serializable {
         if (successMsgSent && failureMsgSent) {
             clear();
         }
-        notifyChangeListeners();
     }
 
     /**
@@ -259,7 +235,6 @@ public class MailerModel extends AbstractTestElement implements Serializable {
         siteDown = false;
         successMsgSent = false;
         failureMsgSent = false;
-        notifyChangeListeners();
     }
 
     /**

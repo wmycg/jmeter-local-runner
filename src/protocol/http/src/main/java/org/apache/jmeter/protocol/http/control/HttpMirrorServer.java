@@ -29,7 +29,6 @@ import org.apache.commons.cli.avalon.CLArgsParser;
 import org.apache.commons.cli.avalon.CLOption;
 import org.apache.commons.cli.avalon.CLOptionDescriptor;
 import org.apache.commons.cli.avalon.CLUtil;
-import org.apache.jmeter.gui.Stoppable;
 import org.apache.jmeter.testelement.NonTestElement;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.apache.jorphan.util.StringUtilities;
@@ -43,7 +42,7 @@ import org.slf4j.LoggerFactory;
  * Creates main socket and listens on it.
  * For each client request, creates a thread to handle the request.
  */
-public class HttpMirrorServer extends Thread implements Stoppable, NonTestElement {
+public class HttpMirrorServer extends Thread implements NonTestElement {
 
     private static final int HELP_OPT_ID = '?';// $NON-NLS-1$
     private static final int PORT_OPT_ID = 'P';// $NON-NLS-1$
@@ -182,7 +181,6 @@ public class HttpMirrorServer extends Thread implements Stoppable, NonTestElemen
         }
     }
 
-    @Override
     public void stopServer() {
         isRunning = false;
     }

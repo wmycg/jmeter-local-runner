@@ -55,7 +55,6 @@ val notPublishedProjects by extra {
         projects.src.dist,
         projects.src.distCheck,
         projects.src.examples,
-        projects.src.generator,
         projects.src.licenses,
         projects.src.protocol,
         projects.src.release,

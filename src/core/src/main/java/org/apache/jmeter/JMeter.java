@@ -31,13 +31,12 @@ import java.net.MalformedURLException;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,21 +57,19 @@ import org.apache.commons.cli.avalon.CLArgsParser;
 import org.apache.commons.cli.avalon.CLOption;
 import org.apache.commons.cli.avalon.CLOptionDescriptor;
 import org.apache.commons.cli.avalon.CLUtil;
-import org.apache.jmeter.control.ReplaceableController;
 import org.apache.jmeter.engine.ClientJMeterEngine;
 import org.apache.jmeter.engine.DistributedRunner;
 import org.apache.jmeter.engine.JMeterEngine;
 import org.apache.jmeter.engine.RemoteJMeterEngineImpl;
 import org.apache.jmeter.engine.StandardJMeterEngine;
-import org.apache.jmeter.engine.TreeCloner;
+import org.apache.jmeter.engine.TestPlanCompiler;
+import org.apache.jmeter.engine.TestPlanCompiler.RunMode;
 import org.apache.jmeter.exceptions.IllegalUserActionException;
-import org.apache.jmeter.gui.action.LoadRecentProject;
-import org.apache.jmeter.gui.tree.JMeterTreeModel;
-import org.apache.jmeter.gui.tree.JMeterTreeNode;
-import org.apache.jmeter.plugin.JMeterPlugin;
-import org.apache.jmeter.plugin.PluginManager;
+import org.apache.jmeter.functions.HeadlessFunctionHelper;
 import org.apache.jmeter.report.config.ConfigurationException;
 import org.apache.jmeter.report.dashboard.ReportGenerator;
+import org.apache.jmeter.reporters.LiveSampleMetrics;
+import org.apache.jmeter.reporters.PlanSchematic;
 import org.apache.jmeter.reporters.ResultCollector;
 import org.apache.jmeter.reporters.Summariser;
 import org.apache.jmeter.rmi.RmiUtils;
@@ -80,7 +77,6 @@ import org.apache.jmeter.samplers.Remoteable;
 import org.apache.jmeter.samplers.SampleEvent;
 import org.apache.jmeter.save.SaveService;
 import org.apache.jmeter.services.FileServer;
-import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.TestElementSchema;
 import org.apache.jmeter.testelement.TestStateListener;
 import org.apache.jmeter.threads.RemoteThreadsListenerTestElement;
@@ -107,7 +103,7 @@ import kotlin.io.FilesKt;
 /**
  * Main JMeter class; processes options and starts the GUI, non-GUI or server as appropriate.
  */
-public class JMeter implements JMeterPlugin {
+public class JMeter {
     private static final String JSR223_INIT_FILE = "jsr223.init.file";
 
     private static final Logger log = LoggerFactory.getLogger(JMeter.class);
@@ -122,13 +118,6 @@ public class JMeter implements JMeterPlugin {
 
     public static final String JMETER_REPORT_OUTPUT_DIR_PROPERTY =
             "jmeter.reportgenerator.outputdir"; //$NON-NLS-1$
-
-    // Icons size in the JMeter tree
-    public static final String TREE_ICON_SIZE = "jmeter.tree.icons.size"; //$NON-NLS-1$
-
-    public static final String DEFAULT_TREE_ICON_SIZE = "19x19"; //$NON-NLS-1$
-
-    protected static final String KEY_SIZE = "<SIZE>"; //$NON-NLS-1$
 
     // If the -t flag is to "LAST", then the last loaded file (if any) is used
     private static final String USE_LAST_JMX = "LAST";
@@ -146,6 +135,9 @@ public class JMeter implements JMeterPlugin {
     // sample result log file
     private static final int LOGFILE_OPT        = 'l';// $NON-NLS-1$
     private static final int NONGUI_OPT         = 'n';// $NON-NLS-1$
+    private static final int EXECUTION_MODE_OPT = 'm';
+    private static final int FUNCTION_HELPER_OPT = 256;
+    private static final int SCHEMATIC_OPT = 257;
     private static final int PROPFILE_OPT       = 'p';// $NON-NLS-1$
     private static final int PROPFILE2_OPT      = 'q';// $NON-NLS-1$
     private static final int REMOTE_OPT         = 'r';// $NON-NLS-1$
@@ -216,6 +208,15 @@ public class JMeter implements JMeterPlugin {
     private static final CLOptionDescriptor D_NONGUI_OPT =
             new CLOptionDescriptor("nongui", CLOptionDescriptor.ARGUMENT_DISALLOWED, NONGUI_OPT,
                     "run JMeter in nongui mode");
+    private static final CLOptionDescriptor D_EXECUTION_MODE_OPT =
+            new CLOptionDescriptor("execution-mode", CLOptionDescriptor.ARGUMENT_REQUIRED, EXECUTION_MODE_OPT,
+                    "non-GUI execution mode: no-timers or validate");
+    private static final CLOptionDescriptor D_FUNCTION_HELPER_OPT =
+            new CLOptionDescriptor("function-helper", CLOptionDescriptor.ARGUMENT_DISALLOWED, FUNCTION_HELPER_OPT,
+                    "serve function metadata and previews over standard input and output");
+    private static final CLOptionDescriptor D_SCHEMATIC_OPT =
+            new CLOptionDescriptor("generate-schematic", CLOptionDescriptor.ARGUMENTS_REQUIRED_2, SCHEMATIC_OPT,
+                    "generate a test plan schematic from a JMX file into an HTML file");
     private static final CLOptionDescriptor D_SERVER_OPT =
             new CLOptionDescriptor("server", CLOptionDescriptor.ARGUMENT_DISALLOWED, SERVER_OPT,
                     "run the JMeter server");
@@ -287,20 +288,6 @@ public class JMeter implements JMeterPlugin {
                     CLOptionDescriptor.ARGUMENT_DISALLOWED, FORCE_DELETE_RESULT_FILE,
                     "force delete existing results files and web report folder if present before starting the test");
 
-    private static final String[][] DEFAULT_ICONS = {
-            { "org.apache.jmeter.control.gui.TestPlanGui",               "org/apache/jmeter/images/beaker.gif" },     //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.timers.gui.AbstractTimerGui",           "org/apache/jmeter/images/timer.gif" },      //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.threads.gui.ThreadGroupGui",            "org/apache/jmeter/images/thread.gif" },     //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.visualizers.gui.AbstractListenerGui",   "org/apache/jmeter/images/meter.png" },      //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.config.gui.AbstractConfigGui",          "org/apache/jmeter/images/testtubes.png" },  //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.processor.gui.AbstractPreProcessorGui", "org/apache/jmeter/images/leafnode.gif"},    //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.processor.gui.AbstractPostProcessorGui","org/apache/jmeter/images/leafnodeflip.gif"},//$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.control.gui.AbstractControllerGui",     "org/apache/jmeter/images/knob.gif" },       //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.control.gui.WorkBenchGui",              "org/apache/jmeter/images/clipboard.gif" },  //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.samplers.gui.AbstractSamplerGui",       "org/apache/jmeter/images/pipet.png" },      //$NON-NLS-1$ $NON-NLS-2$
-            { "org.apache.jmeter.assertions.gui.AbstractAssertionGui",   "org/apache/jmeter/images/question.gif"}     //$NON-NLS-1$ $NON-NLS-2$
-        };
-
     private static final CLOptionDescriptor[] options = new CLOptionDescriptor[] {
             D_OPTIONS_OPT,
             D_HELP_OPT,
@@ -312,6 +299,9 @@ public class JMeter implements JMeterPlugin {
             D_JMLOGCONF_OPT,
             D_JMLOGFILE_OPT,
             D_NONGUI_OPT,
+            D_EXECUTION_MODE_OPT,
+            D_FUNCTION_HELPER_OPT,
+            D_SCHEMATIC_OPT,
             D_SERVER_OPT,
             D_PROXY_SCHEME,
             D_PROXY_HOST,
@@ -365,6 +355,10 @@ public class JMeter implements JMeterPlugin {
                                || parser.getArgumentById(REMOTE_STOP)!=null;
             if (gui && nonGuiOnly) {
                 error = "-r and -R and -X are only valid in non-GUI mode";
+            }
+            if (parser.getArgumentById(EXECUTION_MODE_OPT) != null
+                    && (gui || parser.getArgumentById(SERVER_OPT) != null)) {
+                error = "--execution-mode requires a non-GUI test run";
             }
         }
         if (null != error) {
@@ -427,6 +421,17 @@ public class JMeter implements JMeterPlugin {
             JMeterUtils.setProperty("START.YMD", getFormatter("yyyyMMdd").format(now));// $NON-NLS-1$ $NON-NLS-2$
             JMeterUtils.setProperty("START.HMS", getFormatter("HHmmss").format(now));// $NON-NLS-1$ $NON-NLS-2$
 
+            if (parser.getArgumentById(FUNCTION_HELPER_OPT) != null) {
+                System.setProperty(JMETER_NON_GUI, "true");
+                HeadlessFunctionHelper.run();
+                return;
+            }
+            CLOption schematic = parser.getArgumentById(SCHEMATIC_OPT);
+            if (schematic != null) {
+                PlanSchematic.generate(Path.of(schematic.getArgument(0)), Path.of(schematic.getArgument(1)));
+                return;
+            }
+
             // For unknown reason, TestElementSchema might fail to initialize in remote execution mode
             // It reproduces with Java 11.0.13, and the error is StackOverflowError with the following stacktrace
             // The workaround is to initialize Kotlin reflection before deserializing the test plan.
@@ -474,7 +479,7 @@ public class JMeter implements JMeterPlugin {
                 if (testFileOpt != null){
                     testFile = testFileOpt.getArgument();
                     if (USE_LAST_JMX.equals(testFile)) {
-                        testFile = LoadRecentProject.getRecentFile(0);// most recent
+                        testFile = getRecentPlan();
                     }
                 }
                 CLOption testReportOpt = parser.getArgumentById(REPORT_GENERATING_OPT);
@@ -483,11 +488,8 @@ public class JMeter implements JMeterPlugin {
                     extractAndSetReportOutputFolder(parser, deleteResultFile);
                     ReportGenerator generator = new ReportGenerator(reportFile, null);
                     generator.generate();
-                } else if (parser.getArgumentById(NONGUI_OPT) == null) { // not non-GUI => GUI
-                    PluginManager.install(this, true);
-                    String initialTestFile = testFile;
-                    JMeterGuiLauncher.startGui(initialTestFile);
-                    startOptionalServers();
+                } else if (parser.getArgumentById(NONGUI_OPT) == null) {
+                    startWindowsDesktop(testFile);
                 } else { // NON-GUI must be true
                     extractAndSetReportOutputFolder(parser, deleteResultFile);
 
@@ -505,7 +507,17 @@ public class JMeter implements JMeterPlugin {
                         throw new IllegalUserActionException(
                                 "Option -"+ ((char)REPORT_AT_END_OPT)+" requires -"+((char)LOGFILE_OPT )+ " option");
                     }
-                    startNonGui(testFile, jtlFile, remoteTest, reportAtEndOpt != null);
+                    RunMode mode = RunMode.AS_IS;
+                    CLOption executionMode = parser.getArgumentById(EXECUTION_MODE_OPT);
+                    if (executionMode != null) {
+                        mode = switch (executionMode.getArgument()) {
+                            case "no-timers" -> RunMode.IGNORING_TIMERS;
+                            case "validate" -> RunMode.VALIDATION;
+                            default -> throw new IllegalUserActionException("Unknown execution mode: "
+                                    + executionMode.getArgument());
+                        };
+                    }
+                    startNonGui(testFile, jtlFile, remoteTest, reportAtEndOpt != null, mode);
                     startOptionalServers();
                 }
             }
@@ -518,6 +530,23 @@ public class JMeter implements JMeterPlugin {
             // FIXME Should we exit here ? If we are called by Maven or Jenkins
             System.exit(1);
         }
+    }
+
+    private static void startWindowsDesktop(String testFile) throws IOException, IllegalUserActionException {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) {
+            throw new IllegalUserActionException("Use -n -t <plan.jmx> to run a test on this platform.");
+        }
+        Path executable = Path.of(JMeterUtils.getJMeterBinDir(), "local-runner", "JMeter.LocalRunner.exe");
+        if (!Files.isRegularFile(executable)) {
+            throw new IllegalUserActionException("The Windows desktop is missing. Use the Windows desktop distribution "
+                    + "or run with -n -t <plan.jmx>.");
+        }
+        List<String> command = new ArrayList<>();
+        command.add(executable.toAbsolutePath().toString());
+        if (testFile != null) {
+            command.add(Path.of(testFile).toAbsolutePath().normalize().toString());
+        }
+        new ProcessBuilder(command).start();
     }
 
     private static DateTimeFormatter getFormatter(String pattern) {
@@ -900,15 +929,35 @@ public class JMeter implements JMeterPlugin {
      */
     private static String processLAST(final String jmlogfile, final String suffix) {
         if (USE_LAST_JMX.equals(jmlogfile) || USE_LAST_JMX.concat(suffix).equals(jmlogfile)){
-            String last = LoadRecentProject.getRecentFile(0);// most recent
-            if (last.toUpperCase(Locale.ENGLISH).endsWith(JMX_SUFFIX)){
+            String last = getRecentPlan();
+            if (last != null && last.toUpperCase(Locale.ENGLISH).endsWith(JMX_SUFFIX)){
                 return last.substring(0, last.length() - JMX_SUFFIX.length()).concat(suffix);
             }
         }
         return jmlogfile;
     }
 
-    private void startNonGui(String testFile, String logFile, CLOption remoteStart, boolean generateReportDashboard)
+    private static String getRecentPlan() {
+        String localAppData = System.getenv("LOCALAPPDATA");
+        if (localAppData != null) {
+            Path recent = Path.of(localAppData, "JMeter", "LocalRunner", "recent-plan.txt");
+            if (Files.isRegularFile(recent)) {
+                try {
+                    String plan = Files.readString(recent).stripTrailing();
+                    if (!plan.isEmpty()) {
+                        return plan;
+                    }
+                } catch (IOException e) {
+                    log.debug("Could not read recent test plan from {}", recent, e);
+                }
+            }
+        }
+        return java.util.prefs.Preferences.userRoot()
+                .node("/org/apache/jmeter/gui/action").get("recent_file_0", null);
+    }
+
+    private void startNonGui(String testFile, String logFile, CLOption remoteStart, boolean generateReportDashboard,
+            RunMode mode)
             throws IllegalUserActionException, ConfigurationException {
         // add a system property so samplers can check to see if JMeter
         // is running in NonGui mode
@@ -917,8 +966,6 @@ public class JMeter implements JMeterPlugin {
         driver.remoteProps = this.remoteProps;
         driver.remoteStop = this.remoteStop;
         driver.deleteResultFile = this.deleteResultFile;
-
-        PluginManager.install(this, false);
 
         String remoteHostsString = null;
         if (remoteStart != null) {
@@ -932,13 +979,18 @@ public class JMeter implements JMeterPlugin {
         if (testFile == null) {
             throw new IllegalUserActionException("Non-GUI runs require a test plan");
         }
-        driver.runNonGui(testFile, logFile, remoteStart != null, remoteHostsString, generateReportDashboard);
+        driver.runNonGui(testFile, logFile, remoteStart != null, remoteHostsString, generateReportDashboard, mode);
+    }
+
+    void runNonGui(String testFile, String logFile, boolean remoteStart, String remoteHostsString, boolean generateReportDashboard)
+            throws ConfigurationException {
+        runNonGui(testFile, logFile, remoteStart, remoteHostsString, generateReportDashboard, RunMode.AS_IS);
     }
 
     // run test in batch mode
     @SuppressWarnings("JdkObsolete")
-    void runNonGui(String testFile, String logFile, boolean remoteStart, String remoteHostsString, boolean generateReportDashboard)
-            throws ConfigurationException {
+    private void runNonGui(String testFile, String logFile, boolean remoteStart, String remoteHostsString,
+            boolean generateReportDashboard, RunMode mode) throws ConfigurationException {
         try {
             File f = new File(testFile);
             if (!f.exists() || !f.isFile()) {
@@ -948,23 +1000,8 @@ public class JMeter implements JMeterPlugin {
 
             HashTree tree = SaveService.loadTree(f);
 
-            @SuppressWarnings("deprecation") // Deliberate use of deprecated ctor
-            JMeterTreeModel treeModel = new JMeterTreeModel(new Object());// NOSONAR Create non-GUI version to avoid headless problems
-            JMeterTreeNode root = (JMeterTreeNode) treeModel.getRoot();
-            treeModel.addSubTree(tree, root);
-
-            // Hack to resolve ModuleControllers in non GUI mode
-            SearchByClass<ReplaceableController> replaceableControllers =
-                    new SearchByClass<>(ReplaceableController.class);
-            tree.traverse(replaceableControllers);
-            Collection<ReplaceableController> replaceableControllersRes = replaceableControllers.getSearchResults();
-            for (ReplaceableController replaceableController : replaceableControllersRes) {
-                replaceableController.resolveReplacementSubTree(root);
-            }
-
-            // Ensure tree is interpreted (ReplaceableControllers are replaced)
-            // For GUI runs this is done in Start.java
-            HashTree clonedTree = convertSubTree(tree, true);
+            HashTree compiledTree = TestPlanCompiler.compile(tree);
+            HashTree clonedTree = TestPlanCompiler.cloneForRun(compiledTree, mode);
 
             Summariser summariser = null;
             String summariserName = JMeterUtils.getPropDefault("summariser.name", "");//$NON-NLS-1$
@@ -973,9 +1010,12 @@ public class JMeter implements JMeterPlugin {
                 println("Creating summariser <" + summariserName + ">");
                 summariser = new Summariser(summariserName);
             }
+            LiveSampleMetrics liveMetrics = logFile != null
+                    && JMeterUtils.getPropDefault("jmeterengine.nongui.live_metrics", false)
+                    ? new LiveSampleMetrics() : null;
             ResultCollector resultCollector = null;
             if (logFile != null) {
-                resultCollector = new ResultCollector(summariser);
+                resultCollector = new ResultCollector(summariser, liveMetrics);
                 resultCollector.setFilename(logFile);
                 clonedTree.add(clonedTree.getArray()[0], resultCollector);
             }
@@ -1012,7 +1052,7 @@ public class JMeter implements JMeterPlugin {
             if (!remoteStart) {
                 JMeterEngine engine = new StandardJMeterEngine();
                 clonedTree.add(clonedTree.getArray()[0], new ListenToTest(
-                        org.apache.jmeter.JMeter.ListenToTest.RunMode.LOCAL, false, reportGenerator));
+                        org.apache.jmeter.JMeter.ListenToTest.RunMode.LOCAL, false, reportGenerator, liveMetrics));
                 engine.configure(clonedTree);
                 Instant now = Instant.now();
                 println("Starting standalone test @ "+ formatLikeDate(now) + " (" + now.toEpochMilli() + ')');
@@ -1025,7 +1065,7 @@ public class JMeter implements JMeterPlugin {
                     hosts.add(((String) st.nextElement()).trim());
                 }
                 ListenToTest testListener = new ListenToTest(
-                        org.apache.jmeter.JMeter.ListenToTest.RunMode.REMOTE, remoteStop, reportGenerator);
+                        org.apache.jmeter.JMeter.ListenToTest.RunMode.REMOTE, remoteStop, reportGenerator, liveMetrics);
                 clonedTree.add(clonedTree.getArray()[0], testListener);
                 DistributedRunner distributedRunner=new DistributedRunner(this.remoteProps);
                 distributedRunner.setStdout(System.out); // NOSONAR
@@ -1082,94 +1122,10 @@ public class JMeter implements JMeterPlugin {
      * @return HashTree the output {@link HashTree} to use
      */
     public static HashTree convertSubTree(HashTree tree, boolean cloneAtEnd) {
-        pConvertSubTree(tree);
-        if(cloneAtEnd) {
-            TreeCloner cloner = new TreeCloner(false);
-            tree.traverse(cloner);
-            return cloner.getClonedTree();
-        }
-        return tree;
-    }
-
-    /**
-     * This function does the following:
-     * <ul>
-     * <li>Remove disabled elements</li>
-     * <li>Replace the ReplaceableController with the target subtree</li>
-     * <li>Clones the tree to ensure Commonly referenced NoThreadClone elements are cloned</li>
-     * </ul>
-     * @param tree The {@link HashTree} to convert
-     */
-    private static void pConvertSubTree(HashTree tree) {
-        for (Object o : new ArrayList<>(tree.list())) {
-            if (o instanceof TestElement item) {
-                if (item.isEnabled()) {
-                    if (item instanceof ReplaceableController) {
-                        ReplaceableController rc = ensureReplaceableControllerIsLoaded(item);
-
-                        HashTree subTree = tree.getTree(item);
-                        if (subTree != null) {
-                            HashTree replacementTree = rc.getReplacementSubTree();
-                            if (replacementTree != null) {
-                                pConvertSubTree(replacementTree);
-                                tree.replaceKey(item, rc);
-                                tree.set(rc, replacementTree);
-                            }
-                        }
-                    } else { // not Replaceable Controller
-                        pConvertSubTree(tree.getTree(item));
-                    }
-                } else { // Not enabled
-                    tree.remove(item);
-                }
-            } else { // Not a TestElement
-                JMeterTreeNode item = (JMeterTreeNode) o;
-                if (item.isEnabled()) {
-                    // Replacement only needs to occur when starting the engine
-                    // @see StandardJMeterEngine.run()
-                    if (item.getUserObject() instanceof ReplaceableController) {
-                        TestElement controllerAsItem = item.getTestElement();
-                        ReplaceableController rc = ensureReplaceableControllerIsLoaded(controllerAsItem);
-
-                        HashTree subTree = tree.getTree(item);
-
-                        if (subTree != null) {
-                            HashTree replacementTree = rc.getReplacementSubTree();
-                            if (replacementTree != null) {
-                                pConvertSubTree(replacementTree);
-                                tree.replaceKey(item, rc);
-                                tree.set(rc, replacementTree);
-                            }
-                        }
-                    } else { // Not a ReplaceableController
-                        pConvertSubTree(tree.getTree(item));
-                        TestElement testElement = item.getTestElement();
-                        tree.replaceKey(item, testElement);
-                    }
-                 } else { // Not enabled
-                    tree.remove(item);
-                }
-            }
-        }
-    }
-
-    /**
-     * Ensures the {@link ReplaceableController} is loaded
-     * @param item {@link TestElement}
-     * @return {@link ReplaceableController} loaded
-     */
-    private static ReplaceableController ensureReplaceableControllerIsLoaded(
-            TestElement item) {
-        ReplaceableController rc;
-        // TODO this bit of code needs to be tidied up
-        // Unfortunately ModuleController is in components, not core
-        if ("org.apache.jmeter.control.ModuleController".equals(item.getClass().getName())){ // NOSONAR (comparison is intentional) Bug 47165
-            rc = (ReplaceableController) item;
-        } else {
-            // HACK: force the controller to load its tree
-            rc = (ReplaceableController) item.clone();
-        }
-        return rc;
+        HashTree compiled = TestPlanCompiler.compile(tree);
+        tree.clear();
+        tree.add(compiled);
+        return cloneAtEnd ? TestPlanCompiler.cloneForRun(tree) : tree;
     }
 
     /**
@@ -1189,6 +1145,8 @@ public class JMeter implements JMeterPlugin {
 
         private final ReportGenerator reportGenerator;
 
+        private final LiveSampleMetrics liveMetrics;
+
         private final RunMode runMode;
 
         private final boolean remoteStop;
@@ -1199,10 +1157,12 @@ public class JMeter implements JMeterPlugin {
          * @param remoteStop
          * @param reportGenerator {@link ReportGenerator}
          */
-        private ListenToTest(RunMode runMode, boolean remoteStop, ReportGenerator reportGenerator) {
+        private ListenToTest(RunMode runMode, boolean remoteStop, ReportGenerator reportGenerator,
+                LiveSampleMetrics liveMetrics) {
             this.runMode = runMode;
             this.remoteStop = remoteStop;
             this.reportGenerator = reportGenerator;
+            this.liveMetrics = liveMetrics;
         }
 
         private void setStartedRemoteEngines(List<? extends JMeterEngine> engines) {
@@ -1236,12 +1196,18 @@ public class JMeter implements JMeterPlugin {
 
         @Override
         public void testStarted(String host) {
+            if (liveMetrics != null) {
+                liveMetrics.start();
+            }
             final long now=System.currentTimeMillis();
             log.info("Started remote host:  {} ({})", host, now);
         }
 
         @Override
         public void testStarted() {
+            if (liveMetrics != null) {
+                liveMetrics.start();
+            }
             if (log.isInfoEnabled()) {
                 final long now = System.currentTimeMillis();
                 log.info("{} ({})", JMeterUtils.getResString("running_test"), now);//$NON-NLS-1$
@@ -1250,6 +1216,9 @@ public class JMeter implements JMeterPlugin {
 
         @SuppressWarnings("JdkObsolete")
         private void endTest(boolean isDistributed) {
+            if (liveMetrics != null) {
+                liveMetrics.close();
+            }
             Instant now = Instant.now();
             if (isDistributed) {
                 println("Tidying up remote @ " + formatLikeDate(now) + " (" + now.toEpochMilli() + ')');
@@ -1324,44 +1293,6 @@ public class JMeter implements JMeterPlugin {
 
     private static void println(String str) {
         System.out.println(str);//NOSONAR
-    }
-
-    @Override
-    @SuppressWarnings("JdkObsolete")
-    public String[][] getIconMappings() {
-        final String defaultIconProp = "org/apache/jmeter/images/icon.properties"; //$NON-NLS-1$
-        final String iconSize = JMeterUtils.getPropDefault(TREE_ICON_SIZE, DEFAULT_TREE_ICON_SIZE);
-        String iconProp = JMeterUtils.getPropDefault("jmeter.icons", defaultIconProp);//$NON-NLS-1$
-        Properties p = JMeterUtils.loadProperties(iconProp);
-        if (p == null && !iconProp.equals(defaultIconProp)) {
-            log.info("{} not found - using {}", iconProp, defaultIconProp);
-            iconProp = defaultIconProp;
-            p = JMeterUtils.loadProperties(iconProp);
-        }
-        if (p == null) {
-            log.info("{} not found - using inbuilt icon set", iconProp);
-            return DEFAULT_ICONS;
-        }
-        log.info("Loaded icon properties from {}", iconProp);
-        String[][] iconlist = new String[p.size()][3];
-        Enumeration<?> pe = p.keys();
-        int i = 0;
-        while (pe.hasMoreElements()) {
-            String key = (String) pe.nextElement();
-            String[] icons = JOrphanUtils.split(p.getProperty(key), " ");//$NON-NLS-1$
-            iconlist[i][0] = key;
-            iconlist[i][1] = icons[0].replace(KEY_SIZE, iconSize);
-            if (icons.length > 1) {
-                iconlist[i][2] = icons[1].replace(KEY_SIZE, iconSize);
-            }
-            i++;
-        }
-        return iconlist;
-    }
-
-    @Override
-    public String[][] getResourceBundles() {
-        return new String[0][];
     }
 
     /**

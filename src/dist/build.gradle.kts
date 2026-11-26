@@ -23,6 +23,7 @@ import com.github.vlsi.gradle.git.FindGitAttributes
 import com.github.vlsi.gradle.git.dsl.gitignore
 import com.github.vlsi.gradle.properties.dsl.props
 import org.gradle.api.internal.TaskOutputsInternal
+import java.util.Properties
 
 plugins {
     id("build-logic.build-params")
@@ -58,9 +59,6 @@ inline fun <reified T : Named> AttributeContainer.attribute(attr: Attribute<T>, 
     attribute(attr, objects.named<T>(value))
 
 // isCanBeConsumed = false ==> other modules must not use the configuration as a dependency
-val generatorJar by configurations.creating {
-    isCanBeConsumed = false
-}
 val junitSampleJar by configurations.creating {
     isCanBeConsumed = false
     isTransitive = false
@@ -103,7 +101,6 @@ dependencies {
 
     binLicense(project(":src:licenses", "binLicense"))
     srcLicense(project(":src:licenses", "srcLicense"))
-    generatorJar(project(":src:generator", "archives"))
     junitSampleJar(project(":src:protocol:junit-sample"))
 }
 
@@ -331,9 +328,6 @@ val copyLibs by tasks.registering(Sync::class) {
     }
     into("ext") {
         with(libsExt)
-        from(files(generatorJar)) {
-            rename { "ApacheJMeter_generator.jar" }
-        }
     }
     into("junit") {
         from(files(junitSampleJar)) {
@@ -356,6 +350,44 @@ val createDist by tasks.registering {
     description = "Copies JMeter jars and dependencies to projectRoot/lib/ folder"
     dependsOn(copyLibs)
     dependsOn(copyBinLibs)
+}
+
+val publishWindowsDesktop by tasks.registering(Exec::class) {
+    group = "distribution"
+    description = "Builds the Windows desktop and installs it alongside the local JMeter launcher"
+    dependsOn(createDist)
+    workingDir(rootDir)
+    commandLine(
+        "dotnet", "publish", "extras/local-runner/LocalRunner.csproj", "-c", "Release",
+        "--self-contained", "false", "--output", rootDir.resolve("bin/local-runner").absolutePath
+    )
+}
+
+val windowsDesktopArchiveFiles = layout.buildDirectory.dir("windows-desktop/win-x64")
+val publishWindowsDesktopArchive by tasks.registering(Exec::class) {
+    workingDir(rootDir)
+    commandLine(
+        "dotnet", "publish", "extras/local-runner/LocalRunner.csproj", "-c", "Release", "-r", "win-x64",
+        "-p:EnableWindowsTargeting=true", "--self-contained", "true",
+        "--output", windowsDesktopArchiveFiles.get().asFile.absolutePath
+    )
+}
+
+fun validateWindowsJava(javaHome: File) {
+    val releaseFile = javaHome.resolve("release")
+    if (!releaseFile.isFile || !javaHome.resolve("legal").isDirectory ||
+        !javaHome.resolve("bin/java.exe").isFile || !javaHome.resolve("bin/javaw.exe").isFile
+    ) {
+        throw GradleException("windowsJavaHome must point to a complete OpenJDK runtime with bin, legal and release: $javaHome")
+    }
+    val release = Properties()
+    releaseFile.inputStream().use { release.load(it) }
+    val os = release.getProperty("OS_NAME", "").trim('"')
+    val architecture = release.getProperty("OS_ARCH", "").trim('"')
+    val major = release.getProperty("JAVA_VERSION", "").trim('"').substringBefore('.').toIntOrNull() ?: 0
+    if (os != "Windows" || architecture !in setOf("x86_64", "amd64") || major < 17) {
+        throw GradleException("windowsJavaHome must point to a Windows x64 OpenJDK runtime, version 17 or later: $javaHome")
+    }
 }
 
 // This task scans the project for gitignore / gitattributes, and that is reused for building
@@ -507,7 +539,11 @@ val previewSite by tasks.registering(Sync::class) {
 val distributionGroup = "distribution"
 val baseFolder = "apache-jmeter-${rootProject.version}"
 
-fun CopySpec.javadocs() = from(javadocAggregate)
+fun CopySpec.javadocs() {
+    if (!buildParameters.skipJavadoc) {
+        from(javadocAggregate)
+    }
+}
 
 fun CopySpec.excludeLicenseFromSourceRelease() {
     // Source release has "/licenses" folder with licenses for third-party dependencies
@@ -533,6 +569,7 @@ fun CrLfSpec.binaryLayout() = copySpec {
             include("lib/junit/**")
             include("extras/**")
             include("README.md")
+            include("RELEASE_NOTES.md")
             excludeLicenseFromSourceRelease()
         }
         into("bin") {
@@ -630,6 +667,38 @@ for (type in listOf("binary", "source")) {
     }
 }
 
+if (!buildParameters.skipDist) {
+    val projectRoot = rootDir
+    val windowsJavaHome = providers.gradleProperty("windowsJavaHome").map { projectRoot.resolve(it) }
+    tasks.register<Zip>("distWindowsZip") {
+        group = distributionGroup
+        description = "Creates a Windows x64 distribution with the desktop and the OpenJDK selected by -PwindowsJavaHome"
+        archiveBaseName.set("apache-jmeter-${rootProject.version}-windows-x64")
+        archiveVersion.set("")
+        inputs.property("gitproperties", gitProps.map { it.props.attrs.toString() })
+        mustRunAfter(copyBinLibs, copyLibs, ":src:dist-check:copyExtraTestLibs")
+        CrLfSpec(LineEndings.CRLF).run {
+            wa1191SetInputs(gitProps)
+            with(binaryLayout())
+        }
+        into("$baseFolder/bin/local-runner") {
+            from(files(windowsDesktopArchiveFiles).builtBy(publishWindowsDesktopArchive)) {
+                exclude("*.pdb")
+            }
+        }
+        into("$baseFolder/runtime/java") {
+            from(windowsJavaHome)
+        }
+        doFirst {
+            validateWindowsJava(
+                windowsJavaHome.orNull ?: throw GradleException(
+                    "Set -PwindowsJavaHome to a redistributable Windows x64 OpenJDK runtime, version 17 or later."
+                )
+            )
+        }
+    }
+}
+
 releaseArtifacts {
     previewSite(previewSite) {
         into("site") {
@@ -638,45 +707,16 @@ releaseArtifacts {
     }
 }
 
-val runGui by tasks.registering(JavaExec::class) {
+val runGui by tasks.registering(Exec::class) {
     group = "Development"
-    description = "Builds and starts JMeter GUI"
-    dependsOn(createDist)
-    buildParameters.testJdk?.let {
-        javaLauncher.set(javaToolchains.launcherFor(it))
-    }
-
-    workingDir = File(project.rootDir, "bin")
-    mainClass.set("org.apache.jmeter.NewDriver")
-    classpath("$rootDir/bin/ApacheJMeter.jar")
-    jvmArgs("-Xss256k")
-    jvmArgs("-XX:MaxMetaspaceSize=256m")
-
-    val osName = System.getProperty("os.name")
-    if (osName.contains(Regex("mac os x|darwin|osx", RegexOption.IGNORE_CASE))) {
-        jvmArgs("-Xdock:name=JMeter")
-        jvmArgs("-Xdock:icon=$rootDir/xdocs/images/jmeter_square.png")
-        jvmArgs("-Dapple.laf.useScreenMenuBar=true")
-        jvmArgs("-Dapple.eawt.quitStrategy=CLOSE_ALL_WINDOWS")
-    }
-
-    fun passProperty(name: String, default: String? = null) {
-        val value = System.getProperty(name) ?: default
-        value?.let { systemProperty(name, it) }
-    }
-
-    passProperty("java.awt.headless")
-
-    val props = System.getProperties()
-    @Suppress("UNCHECKED_CAST")
-    for (e in props.propertyNames() as `java.util`.Enumeration<String>) {
-        // Pass -Djmeter.* and -Ddarklaf.* properties to the JMeter process
-        if (e.startsWith("jmeter.") || e.startsWith("darklaf.")) {
-            passProperty(e)
-        }
-        if (e == "darklaf.native") {
-            systemProperty("darklaf.decorations", "true")
-            systemProperty("darklaf.allowNativeCode", "true")
+    description = "Builds and starts the native JMeter desktop on Windows"
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        dependsOn(publishWindowsDesktop)
+    } else {
+        doFirst {
+            throw GradleException("The JMeter desktop requires Windows. Use bin/jmeter -n -t <test plan> to run a test.")
         }
     }
+    workingDir(rootDir.resolve("bin"))
+    commandLine("cmd.exe", "/d", "/c", "jmeter.bat")
 }

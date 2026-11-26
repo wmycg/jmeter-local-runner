@@ -19,23 +19,25 @@ package org.apache.jmeter.protocol.http.sampler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.apache.jmeter.config.Arguments;
 import org.apache.jmeter.config.ConfigTestElement;
-import org.apache.jmeter.protocol.http.config.gui.HttpDefaultsGui;
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.util.HTTPArgument;
+import org.apache.jmeter.testelement.TestElement;
 import org.junit.jupiter.api.Test;
 
 public class PackageTest {
 
     @Test
     public void testConfiguring() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         configure(sampler);
     }
 
     private static void configure(HTTPSamplerBase sampler) throws Exception {
         sampler.addArgument("arg1", "val1");
-        ConfigTestElement config = (ConfigTestElement) new HttpDefaultsGui().createTestElement();
+        ConfigTestElement config = new ConfigTestElement();
+        config.setProperty(TestElement.GUI_CLASS, "org.apache.jmeter.protocol.http.config.gui.HttpDefaultsGui");
+        config.set(HTTPSamplerBaseSchema.INSTANCE.getArguments(), new Arguments());
         config.get(HTTPSamplerBaseSchema.INSTANCE.getArguments()).addArgument(new HTTPArgument(
                 "config1", "configValue"));
         config.setRunningVersion(true);

@@ -17,7 +17,6 @@
 
 package org.apache.jmeter.assertions;
 
-import org.apache.jmeter.gui.GUIMenuSortOrder;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.util.BeanShellInterpreter;
 import org.apache.jmeter.util.BeanShellTestElement;
@@ -28,7 +27,6 @@ import org.slf4j.LoggerFactory;
  * An Assertion which understands BeanShell
  *
  */
-@GUIMenuSortOrder(Integer.MAX_VALUE)
 public class BeanShellAssertion extends BeanShellTestElement implements Assertion {
     private static final Logger log = LoggerFactory.getLogger(BeanShellAssertion.class);
 

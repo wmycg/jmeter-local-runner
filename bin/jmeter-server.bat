@@ -30,18 +30,18 @@ setlocal
 
 if exist jmeter-server.bat goto winNT1
 echo Changing to JMeter home directory
-cd /D %~dp0
+cd /D "%~dp0"
 :winNT1
 
-if exist %JMETER_HOME%\lib\ext\ApacheJMeter_core.jar goto setCP
+if exist "%JMETER_HOME%\lib\ext\ApacheJMeter_core.jar" goto setCP
 echo Could not find ApacheJmeter_core.jar ...
 REM Try to work out JMETER_HOME
 echo ... Trying JMETER_HOME=..
 set JMETER_HOME=..
-if exist %JMETER_HOME%\lib\ext\ApacheJMeter_core.jar goto setCP
+if exist "%JMETER_HOME%\lib\ext\ApacheJMeter_core.jar" goto setCP
 echo ... trying JMETER_HOME=.
 set JMETER_HOME=.
-if exist %JMETER_HOME%\lib\ext\ApacheJMeter_core.jar goto setCP
+if exist "%JMETER_HOME%\lib\ext\ApacheJMeter_core.jar" goto setCP
 echo Cannot determine JMETER_HOME !
 goto exit
 
@@ -59,12 +59,12 @@ set JMETER_CMD_LINE_ARGS=%*
 
 if not "%SERVER_PORT%" == "" goto port
 
-call jmeter -s -j jmeter-server.log %JMETER_CMD_LINE_ARGS%
+call "%~dp0jmeter.bat" -s -j jmeter-server.log %JMETER_CMD_LINE_ARGS%
 goto end
 
 
 :port
-call jmeter -Dserver_port=%SERVER_PORT% -s -j jmeter-server.log %JMETER_CMD_LINE_ARGS%
+call "%~dp0jmeter.bat" -Dserver_port=%SERVER_PORT% -s -j jmeter-server.log %JMETER_CMD_LINE_ARGS%
 
 :end
 

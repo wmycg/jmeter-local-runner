@@ -26,17 +26,24 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
 
-import org.apache.jmeter.testbeans.gui.GenericTestBeanCustomizer;
-import org.apache.jmeter.testbeans.gui.TableEditor;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.property.CollectionProperty;
+import org.apache.jmeter.testelement.property.IntegerProperty;
 import org.apache.jmeter.testelement.property.JMeterProperty;
+import org.apache.jmeter.testelement.property.LongProperty;
 import org.apache.jmeter.testelement.property.MultiProperty;
 import org.apache.jmeter.testelement.property.NullProperty;
+import org.apache.jmeter.testelement.property.StringProperty;
 import org.apache.jmeter.testelement.property.TestElementProperty;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.util.Converter;
+import org.apache.jorphan.util.EnumUtils;
+import org.apiguardian.api.API;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -185,10 +192,10 @@ public class TestBeanHelper {
         }
         else if(jprop instanceof MultiProperty multiProperty)
         {
-            value = unwrapCollection(multiProperty,(String)desc.getValue(TableEditor.CLASSNAME));
+            value = unwrapCollection(multiProperty, (String) desc.getValue(BeanInfoSupport.TABLE_ROW_CLASS));
         } else if (jprop instanceof NullProperty) {
-            value = Boolean.TRUE.equals(desc.getValue(GenericTestBeanCustomizer.NOT_UNDEFINED))
-                    ? desc.getValue(GenericTestBeanCustomizer.DEFAULT) : null;
+            value = Boolean.TRUE.equals(desc.getValue(BeanInfoSupport.NOT_UNDEFINED))
+                    ? desc.getValue(BeanInfoSupport.DEFAULT) : null;
         } else {
             value = Converter.convert(jprop.getStringValue(), type);
         }
@@ -209,6 +216,75 @@ public class TestBeanHelper {
                 }
             }
             return values;
+        }
+        return null;
+    }
+
+    /**
+     * Converts an enum property from a previous test plan to its current string representation.
+     */
+    @API(status = API.Status.INTERNAL, since = "6.0.0")
+    public static <T extends Enum<?>> @Nullable JMeterProperty normalizeEnumProperty(
+            Class<?> beanClass, Class<T> enumClass, JMeterProperty property) {
+        T value;
+        if (property instanceof IntegerProperty || property instanceof LongProperty) {
+            long index = property.getLongValue();
+            List<T> values = EnumUtils.values(enumClass);
+            if (index < 0 || index >= values.size()) {
+                return null;
+            }
+            value = values.get((int) index);
+        } else if (property instanceof StringProperty) {
+            String original = property.getStringValue();
+            if (original == null) {
+                return null;
+            }
+            value = normalizeEnumStringValue(original, beanClass, enumClass);
+            if (value != null && original.equals(EnumUtils.getStringValue(value))) {
+                return property;
+            }
+        } else {
+            return null;
+        }
+        return value == null ? null : new StringProperty(property.getName(), EnumUtils.getStringValue(value));
+    }
+
+    @API(status = API.Status.INTERNAL, since = "6.0.0")
+    public static <T extends Enum<?>> @Nullable T normalizeEnumStringValue(
+            String value, Class<?> beanClass, Class<T> enumClass) {
+        T enumValue = EnumUtils.valueOf(enumClass, value);
+        if (enumValue != null) {
+            return enumValue;
+        }
+        List<T> values = EnumUtils.values(enumClass);
+        String bundleName = beanClass.getName() + "Resources";
+        try {
+            BeanInfo beanInfo = Introspector.getBeanInfo(beanClass);
+            if (beanInfo.getBeanDescriptor().getValue(BeanInfoSupport.RESOURCE_BUNDLE) instanceof ResourceBundle bundle) {
+                enumValue = findEnumValue(value, bundle, values);
+                if (enumValue != null || bundle.getLocale().equals(Locale.ROOT)) {
+                    return enumValue;
+                }
+                bundleName = bundle.getBaseBundleName();
+            }
+        } catch (IntrospectionException e) {
+            log.error("Could not find BeanInfo for {}", beanClass, e);
+        }
+        try {
+            ResourceBundle bundle = ResourceBundle.getBundle(bundleName, Locale.ROOT, beanClass.getClassLoader());
+            return findEnumValue(value, bundle, values);
+        } catch (MissingResourceException e) {
+            log.debug("Could not find enum resources for {}", beanClass, e);
+            return null;
+        }
+    }
+
+    private static <T extends Enum<?>> @Nullable T findEnumValue(String value, ResourceBundle bundle, List<T> values) {
+        for (T enumValue : values) {
+            String key = EnumUtils.getStringValue(enumValue);
+            if (bundle.containsKey(key) && value.equals(bundle.getString(key))) {
+                return enumValue;
+            }
         }
         return null;
     }

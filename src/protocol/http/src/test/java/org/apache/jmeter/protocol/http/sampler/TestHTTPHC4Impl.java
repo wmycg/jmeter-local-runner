@@ -24,7 +24,6 @@ import java.util.Collections;
 
 import org.apache.http.client.methods.HttpEntityEnclosingRequestBase;
 import org.apache.http.client.methods.HttpPost;
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.util.HTTPArgument;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
 import org.apache.jmeter.protocol.http.util.HTTPFileArg;
@@ -51,7 +50,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testParameterWithMimeTypeWithCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         HttpEntityEnclosingRequestBase post = new HttpPost();
@@ -65,7 +64,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testParameterWithMultipartAndExplicitHeader() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         sampler.setDoBrowserCompatibleMultipart(true);
@@ -80,7 +79,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testFileargWithMimeTypeWithCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         HttpEntityEnclosingRequestBase post = new HttpPost();
@@ -99,7 +98,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testMultipartFormHeaderWithoutCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         sampler.setDoBrowserCompatibleMultipart(true);
@@ -120,7 +119,7 @@ public class TestHTTPHC4Impl {
     public void testNotifyFirstSampleAfterLoopRestartWhenThreadIterationIsSameUser() {
         jmvars.putObject(SAME_USER, true);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         HTTPHC4Impl hc = new HTTPHC4Impl(sampler);
         hc.notifyFirstSampleAfterLoopRestart();
@@ -131,7 +130,7 @@ public class TestHTTPHC4Impl {
     public void testNotifyFirstSampleAfterLoopRestartWhenThreadIterationIsANewUser() {
         jmvars.putObject(SAME_USER, false);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         HTTPHC4Impl hc = new HTTPHC4Impl(sampler);
         hc.notifyFirstSampleAfterLoopRestart();

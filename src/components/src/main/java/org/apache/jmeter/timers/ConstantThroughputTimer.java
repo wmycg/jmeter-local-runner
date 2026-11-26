@@ -21,10 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.apache.jmeter.gui.GUIMenuSortOrder;
-import org.apache.jmeter.gui.TestElementMetadata;
 import org.apache.jmeter.testbeans.TestBean;
-import org.apache.jmeter.testbeans.gui.GenericTestBeanCustomizer;
+import org.apache.jmeter.testbeans.TestBeanHelper;
 import org.apache.jmeter.testelement.AbstractTestElement;
 import org.apache.jmeter.testelement.property.JMeterProperty;
 import org.apache.jmeter.testelement.schema.PropertiesAccessor;
@@ -47,8 +45,6 @@ import org.apiguardian.api.API;
  * <li>delay each thread according to when any thread last ran</li>
  * </ul>
  */
-@GUIMenuSortOrder(4)
-@TestElementMetadata(labelResource = "displayName")
 public class ConstantThroughputTimer extends AbstractTestElement implements Timer, TestBean {
     private static final long serialVersionUID = 4;
 
@@ -300,7 +296,7 @@ public class ConstantThroughputTimer extends AbstractTestElement implements Time
     public void setProperty(JMeterProperty property) {
         String propertyName = property.getName();
         if (propertyName.equals("calcMode")) {
-            JMeterProperty mode = GenericTestBeanCustomizer.normalizeEnumProperty(getClass(), Mode.class, property);
+            JMeterProperty mode = TestBeanHelper.normalizeEnumProperty(getClass(), Mode.class, property);
             if (mode != null) {
                 super.setProperty(mode);
                 return;

@@ -29,21 +29,13 @@ import java.security.Provider;
 import java.security.Security;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Supplier;
 
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-
-import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.util.keystore.JmeterKeyStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import net.miginfocom.swing.MigLayout;
 
 /**
  * The SSLManager handles the KeyStore information for JMeter. Basically, it
@@ -71,6 +63,8 @@ public abstract class SSLManager {
 
     /** Singleton instance of the manager */
     private static SSLManager manager;
+
+    private static volatile Supplier<String> keyStorePasswordPrompt;
 
     private static final boolean IS_SSL_SUPPORTED = true;
 
@@ -200,35 +194,29 @@ public abstract class SSLManager {
         }
     }
 
-    /*
-     * The password can be defined as a property; this dialogue is provided to allow it
-     * to be entered at run-time.
+    /**
+     * Registers a callback for obtaining the keystore password interactively.
+     *
+     * @param prompt callback returning the password, or null when no prompt is available
      */
+    public static void setKeyStorePasswordPrompt(Supplier<String> prompt) {
+        keyStorePasswordPrompt = prompt;
+    }
+
     private String getPassword() {
         String password = this.defaultpw;
-        if (null == password) {
-            final GuiPackage guiInstance = GuiPackage.getInstance();
-            if (guiInstance != null) {
-                JPanel panel = new JPanel(new MigLayout("fillx, wrap 2", "[][fill, grow]"));
-                JLabel passwordLabel = new JLabel("Password: ");
-                JPasswordField pwf = new JPasswordField(64);
-                pwf.setEchoChar('*');
-                passwordLabel.setLabelFor(pwf);
-                panel.add(passwordLabel);
-                panel.add(pwf);
-                int choice = JOptionPane.showConfirmDialog(guiInstance.getMainFrame(), panel,
-                        JMeterUtils.getResString("ssl_pass_prompt"), JOptionPane.OK_CANCEL_OPTION,
-                        JOptionPane.PLAIN_MESSAGE);
-                if (choice == JOptionPane.OK_OPTION) {
-                    char[] pwchars = pwf.getPassword();
-                    this.defaultpw = new String(pwchars);
-                    Arrays.fill(pwchars, '*');
-                }
-                System.setProperty(KEY_STORE_PASSWORD, this.defaultpw);
-                password = this.defaultpw;
-            } else {
-                log.warn("No password provided, and no GUI present so cannot prompt");
-            }
+        if (password != null) {
+            return password;
+        }
+        Supplier<String> prompt = keyStorePasswordPrompt;
+        if (prompt == null) {
+            log.warn("No password provided, and no GUI present so cannot prompt");
+            return null;
+        }
+        password = prompt.get();
+        if (password != null) {
+            this.defaultpw = password;
+            System.setProperty(KEY_STORE_PASSWORD, password);
         }
         return password;
     }

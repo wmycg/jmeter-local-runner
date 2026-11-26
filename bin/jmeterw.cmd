@@ -16,12 +16,13 @@ rem See the License for the specific language governing permissions and
 rem limitations under the License.
 rem
 
-rem   Run JMeter using javaw
+rem Open the desktop, or run the Java launcher without a console window.
+
+setlocal
 
 set JM_START=start "Apache_JMeter"
 set JM_LAUNCH=javaw.exe
 
-call jmeter %*
+call "%~dp0jmeter.bat" %*
 
-set JM_START=
-set JM_LAUNCH=
+exit /b %ERRORLEVEL%

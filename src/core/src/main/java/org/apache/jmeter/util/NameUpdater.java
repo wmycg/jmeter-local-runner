@@ -174,9 +174,7 @@ public final class NameUpdater {
     }
 
     /**
-     * Check if a key is in the map; intended for use by
-     * {@link org.apache.jmeter.save.SaveService#checkClasses() SaveService#checkClasses()}
-     * only.
+     * Check if a class name has an upgrade mapping.
      *
      * @param key name of the key to check
      * @return true if the key is in the map

@@ -20,5 +20,7 @@ rem   Ask the JMeter client to perform a ThreadDump
 
 rem   P1 = command port for JMeter instance (defaults to 4445)
 
-java -cp "%~dp0ApacheJMeter.jar" org.apache.jmeter.util.ShutdownClient ThreadDump %*
+setlocal
+call "%~dp0find-java.bat"
+"%JMETER_JAVA%" -cp "%~dp0ApacheJMeter.jar" org.apache.jmeter.util.ShutdownClient ThreadDump %*
 pause

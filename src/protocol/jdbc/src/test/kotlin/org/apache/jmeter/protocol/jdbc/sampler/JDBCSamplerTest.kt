@@ -22,7 +22,6 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verifyOrder
 import org.apache.jmeter.config.ConfigTestElement
-import org.apache.jmeter.config.gui.SimpleConfigGui
 import org.apache.jmeter.protocol.jdbc.executeForTest
 import org.apache.jmeter.samplers.SampleResult
 import org.apache.jmeter.testelement.TestElementSchema
@@ -53,7 +52,8 @@ class JDBCSamplerTest {
 
     @Test
     fun `applies matches SimpleConfigGui`() {
-        val configElement = SimpleConfigGui().createTestElement() as ConfigTestElement
+        val configElement = ConfigTestElement()
+        configElement[TestElementSchema.guiClass] = "org.apache.jmeter.config.gui.SimpleConfigGui"
         assertTrue(
             sut.applies(configElement),
             "JDBCSampler should apply to SimpleConfigGui"

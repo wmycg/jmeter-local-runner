@@ -36,7 +36,7 @@ dependencies {
     testImplementation(testFixtures(projects.src.core))
     testImplementation(testFixtures(projects.src.components))
     testImplementation("com.fasterxml.jackson.core:jackson-databind") {
-        because("It is used in ReportGeneratorSpec and HtmlReportGeneratorSpec")
+        because("It is used in ReportGeneratorTest")
     }
     testImplementation("org.apache.santuario:xmlsec:4.0.4") {
         because("XML canonicalization for comparing XML in tests")

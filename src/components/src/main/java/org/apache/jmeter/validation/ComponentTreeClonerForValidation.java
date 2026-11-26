@@ -18,7 +18,7 @@
 package org.apache.jmeter.validation;
 
 import org.apache.jmeter.control.ThroughputController;
-import org.apache.jmeter.gui.action.validation.TreeClonerForValidation;
+import org.apache.jmeter.engine.TreeClonerForValidation;
 import org.apache.jmeter.util.JMeterUtils;
 
 /**

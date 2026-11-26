@@ -29,13 +29,13 @@ rem
 rem  ============================================
 
 rem Check file is supplied
-if a == a%1 goto winNT2
+if "%~1" == "" goto winNT2
 
 rem Allow special name LAST
-if LAST == %1 goto winNT3
+if /i "%~1" == "LAST" goto winNT3
 
 rem Check it has extension .jmx
-if "%~x1" == ".jmx" goto winNT3
+if /i "%~x1" == ".jmx" goto winNT3
 :winNT2
 echo Please supply a script name with the extension .jmx
 pause
@@ -43,11 +43,14 @@ goto END
 :winNT3
 
 rem Change to script directory
-pushd %~dp1
+setlocal
+pushd "%~dp1" || exit /b 1
 
 rem use same directory to find jmeter script
-call "%~dp0"jmeter -n -t "%~nx1" -j "%~n1.log" -l "%~n1.jtl" -r %2 %3 %4 %5 %6 %7 %8 %9
+call "%~dp0jmeter.bat" -n -t "%~nx1" -j "%~n1.log" -l "%~n1.jtl" -r %2 %3 %4 %5 %6 %7 %8 %9
+set "JMETER_EXIT=%ERRORLEVEL%"
 
 popd
+exit /b %JMETER_EXIT%
 
 :END

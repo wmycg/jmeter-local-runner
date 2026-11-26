@@ -104,7 +104,7 @@ class PropertyGroupSchemaTest {
             """
             TestElement.name=StringPropertyDescriptor(shortName=name, name=TestElement.name, defaultValue=null)
             TestPlan.comments=StringPropertyDescriptor(shortName=comments, name=TestPlan.comments, defaultValue=null)
-            TestElement.gui_class=ClassPropertyDescriptor(shortName=guiClass, klass=interface org.apache.jmeter.gui.JMeterGUIComponent, name=TestElement.gui_class, defaultValue=null)
+            TestElement.gui_class=StringPropertyDescriptor(shortName=guiClass, name=TestElement.gui_class, defaultValue=null)
             TestElement.test_class=ClassPropertyDescriptor(shortName=testClass, klass=class java.lang.Object, name=TestElement.test_class, defaultValue=null)
             TestElement.enabled=BooleanPropertyDescriptor(shortName=enabled, name=TestElement.enabled, defaultValue=true)
             WarpDriveElement.warpFactor=IntegerPropertyDescriptor(shortName=warpFactor, name=WarpDriveElement.warpFactor, defaultValue=7)

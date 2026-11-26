@@ -17,9 +17,6 @@
 
 package org.apache.jmeter.visualizers;
 
-import org.apache.jmeter.gui.GUIMenuSortOrder;
-import org.apache.jmeter.gui.TestElementMetadata;
-import org.apache.jmeter.gui.UnsharedComponent;
 import org.apache.jmeter.samplers.SampleEvent;
 import org.apache.jmeter.samplers.SampleListener;
 import org.apache.jmeter.samplers.SampleResult;
@@ -34,10 +31,8 @@ import org.slf4j.LoggerFactory;
  * We must implement Visualizer so that TestBeanGUI can find the correct GUI class
  *
  */
-@GUIMenuSortOrder(Integer.MAX_VALUE)
-@TestElementMetadata(labelResource = "displayName")
 public class BeanShellListener extends BeanShellTestElement
-    implements Cloneable, SampleListener, TestBean, Visualizer, UnsharedComponent  {
+    implements Cloneable, SampleListener, TestBean, Visualizer  {
 
     private static final Logger log = LoggerFactory.getLogger(BeanShellListener.class);
 
