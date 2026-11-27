@@ -15,45 +15,51 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 
-# JMeter Local Runner Windows Preview 1
+# JMeter Local Runner 0.1.0 Preview 1
 
-## Installation
+A Windows desktop for JMeter with a separate headless load-engine process.
+The desktop UI runs on Windows Forms, outside the JVM that generates load.
 
-Extract the Windows x64 ZIP into a writable directory and run `bin\jmeter.bat`.
-The ZIP includes OpenJDK and the .NET desktop runtime, so you can run the
-console without installing either runtime. Keep the extracted directory
-structure intact. You can also drop a JMX file on `bin\jmeter-t.cmd`.
+Download the Windows x64 ZIP and its SHA-256 checksum from this release.
+The ZIP includes Microsoft OpenJDK 17 and the .NET 8 desktop runtime.
 
-## Changes
+## Performance-focused changes
 
-- Native Windows desktop with the familiar test plan tree, toolbar icons, and HTTP request layout.
-- Local load tests run in a separate headless JVM. Start, stop, and view live
-  throughput, latency, error rate, and sample counts from the desktop.
-- Edit JMX plans, import cURL commands, record HTTP requests, view JTL results
-  and logs, generate HTML reports, and preview JMeter functions.
-- The Java Swing desktop and its launcher have been removed. Linux and macOS use the CLI.
+- Removed the Swing desktop, Swing-bound component editors, and legacy Swing
+  visualizers from the Java engine distribution.
+- Moved the desktop window, plan tree, editing workflow, and charts to a
+  separate Windows Forms process.
+- Added optional striped live-metrics counters. The engine publishes
+  aggregates every two seconds, and the desktop retains at most 300 chart
+  points instead of continually parsing or redrawing the full JTL.
+- Added a **Collect Live Metrics** setting to disable live-stat collection for
+  runs where the lowest monitoring overhead is preferred.
+- Kept JMX plans and the Java load engine as the execution format and runtime.
 
-## Migration
+The two processes still share the same host resources. Moving UI rendering out
+of the load-test JVM removes Swing UI work and Java UI garbage collection from
+that JVM, but does not eliminate the desktop's CPU, memory, or I/O use on the
+machine. Disable live metrics and unnecessary listeners when measuring peak
+capacity.
 
-Existing JMX plans use their original engine components. Install any required
-Java plugin JARs in `lib/ext`. The desktop supports plugin form descriptors
-and raw JMX editing. Interactive Swing plugin panels require migration.
-Plugins using the removed `ReplaceableController` must implement
+For local operation, extract the ZIP and run `bin\jmeter.bat`. Drop a JMX file
+on `bin\jmeter-t.cmd` to open it in the desktop. The [desktop guide](extras/local-runner/README.md)
+covers plan editing, recording, engine settings, and results.
+
+## Included desktop features
+
+- Edit test plans with the familiar tree and toolbar icons.
+- Record HTTP(S) traffic and import cURL commands.
+- Preview JMeter functions and export a test-plan schematic.
+- Run tests locally or remotely, view live metrics and logs, inspect JTL
+  results, and generate HTML dashboards.
+- Start from a portable Windows x64 ZIP with Microsoft OpenJDK 17 and the
+  .NET 8 desktop runtime included.
+
+## Compatibility notes
+
+Existing JMX plans continue to use their engine components. Plugins with
+Swing-only panels and specialized legacy editors need migration or direct JMX
+editing. Some legacy visualizers do not yet have dedicated desktop views.
+Plugins using the removed `ReplaceableController` API must migrate to
 `org.apache.jmeter.control.PlanReplaceableController` and be rebuilt.
-
-Some specialized component editors, such as Compare Assertion table editing,
-and legacy display tools still lack dedicated desktop controls. Use **Edit JMX**
-for component settings that need direct XML editing.
-The desktop and JVM share host resources. Turn off **Collect Live Metrics**
-when measuring peak throughput.
-
-This is an independent fork of Apache JMeter. See `LICENSE` and `NOTICE` for
-upstream attribution. Each bundled runtime carries its own license and notices.
-
-The Windows preview bundles [Microsoft Build of OpenJDK 17.0.18+8-LTS][jdk-binary]
-(Microsoft-13106358) and .NET 8.0.26. The [corresponding OpenJDK source][jdk-source]
-is also available as `microsoft-openjdk-17.0.18-source.tar.gz` among the release
-assets.
-
-[jdk-binary]: https://aka.ms/download-jdk/microsoft-jdk-17.0.18-windows-x64.zip
-[jdk-source]: https://github.com/microsoft/openjdk-jdk17u/tree/dae293977932b04f184aff333d53d903f4752e10

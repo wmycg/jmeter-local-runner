@@ -18,9 +18,12 @@ limitations under the License.
 # JMeter Local Runner
 
 Create, edit, and run JMeter test plans on the same Windows machine.
-The runner starts a separate, headless JMeter CLI process. During a run, the
-Live tab plots interval summaries streamed by the engine. The report is
-generated on demand after the process exits.
+The Windows Forms desktop and the headless JMeter JVM run as separate
+processes, keeping Java desktop rendering and Swing UI garbage collection
+outside the load-test process. During a run, the Live tab plots aggregate
+summaries published every two seconds and retains at most 300 chart points.
+Disable **Run > Collect Live Metrics** to skip the additional metrics collector.
+The HTML report is generated on demand after the process exits.
 
 ## Run
 
